@@ -1,0 +1,2335 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>إدارة العملاء</title>
+
+  <!-- خط Cairo العربي -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- تطبيق الثيم فوراً قبل الرسم لمنع الوميض -->
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem('repairshop_theme');
+        if (saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            cairo: ['Cairo', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              purple: '#6D28D9',
+              purpleBright: '#7C3AED',
+              purpleDark: '#5B21B6',
+              lavender: '#F3ECF9',
+              lavenderHover: '#EAE0F5',
+              lavenderBorder: '#E5D9F2',
+              bg: '#FAF8FD',
+              darkBg: '#000000',
+              darkCard: '#11131C',
+              darkCardHover: '#171A27',
+              darkBorder: '#232738',
+              neonBlue: '#38BDF8',
+            }
+          },
+          boxShadow: {
+            card: '0 2px 8px rgba(109, 40, 217, 0.07)',
+            shell: '0 10px 40px rgba(30, 27, 46, 0.12)',
+            fab: '0 8px 24px rgba(124, 58, 237, 0.45)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #EFEBF5;
+      color: #1E1B2E;
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    html.dark body {
+      background-color: #000000;
+      color: #F1F5F9;
+    }
+
+    /* شريط التمرير البنفسجي المخصص على الجهة اليسرى */
+    .left-scrollbar-wrapper {
+      direction: ltr;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #7C3AED #DDD0F0;
+    }
+
+    html.dark .left-scrollbar-wrapper {
+      scrollbar-color: #7C3AED #181B29;
+    }
+
+    .left-scrollbar-wrapper::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .left-scrollbar-wrapper::-webkit-scrollbar-track {
+      background: #E2D5F3;
+      border-radius: 9999px;
+      margin: 8px 0;
+    }
+
+    html.dark .left-scrollbar-wrapper::-webkit-scrollbar-track {
+      background: #141724;
+    }
+
+    .left-scrollbar-wrapper::-webkit-scrollbar-thumb {
+      background-color: #7C3AED;
+      border-radius: 9999px;
+    }
+
+    .left-scrollbar-content {
+      direction: rtl;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-fade-in {
+      animation: fadeIn 0.18s ease-out forwards;
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.95) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .animate-modal {
+      animation: modalPop 0.2s ease-out forwards;
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .skeleton {
+      animation: pulseSoft 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center items-start sm:py-3">
+
+  <!-- الهيكل الرئيسي للتطبيق -->
+  <div id="app-shell" class="w-full max-w-[540px] min-h-screen sm:min-h-[calc(100vh-1.5rem)] sm:max-h-[calc(100vh-1.5rem)] bg-brand-bg dark:bg-brand-darkBg sm:rounded-[28px] sm:shadow-shell flex flex-col relative overflow-hidden border border-purple-100 dark:border-brand-darkBorder transition-colors">
+
+    <!-- ==================== الصفحة الأولى: قائمة العملاء ==================== -->
+    <div id="page-list" class="flex flex-col h-screen sm:h-[calc(100vh-1.5rem)] relative">
+
+      <!-- شريط البحث وفلتر الحالة وزر الوضع الداكن (يبدأ مباشرة من الأعلى بدون أي شريط علوي) -->
+      <header class="px-3.5 pt-3.5 pb-2.5 bg-white dark:bg-brand-darkCard border-b border-purple-100/70 dark:border-brand-darkBorder shrink-0 z-20 transition-colors">
+        <div class="flex items-center gap-2">
+          <!-- مربع البحث -->
+          <div class="flex-1 relative min-w-0">
+            <input
+              id="search-input"
+              type="text"
+              placeholder="ابحث عن عميل..."
+              class="w-full h-11 pr-3.5 pl-9 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-[14px] font-semibold text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 focus:border-brand-purpleBright focus:ring-2 focus:ring-brand-purpleBright/20 outline-none transition"
+            />
+            <button
+              id="clear-search-btn"
+              type="button"
+              class="hidden absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-brand-purpleBright p-1"
+              title="مسح البحث"
+              aria-label="مسح البحث"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- زر فلتر حالة الأجهزة -->
+          <div class="relative shrink-0">
+            <button
+              id="status-filter-btn"
+              type="button"
+              class="h-11 px-3 rounded-full border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black hover:bg-brand-lavender/60 dark:hover:bg-brand-darkCardHover text-gray-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 transition shadow-sm max-w-[132px]"
+            >
+              <span id="status-filter-dot" class="hidden w-2.5 h-2.5 rounded-full shrink-0"></span>
+              <span id="status-filter-label" class="truncate">كل الحالات</span>
+              <span class="text-[10px] opacity-70 shrink-0">▾</span>
+            </button>
+
+            <!-- القائمة المنسدلة لفلتر حالات الأجهزة -->
+            <div
+              id="status-filter-dropdown"
+              class="hidden absolute left-0 mt-2 w-56 max-h-80 overflow-y-auto bg-white dark:bg-brand-darkCard rounded-2xl shadow-2xl border border-purple-100 dark:border-brand-darkBorder py-1.5 z-40 animate-fade-in"
+            >
+              <!-- يتم ملؤها ديناميكياً -->
+            </div>
+          </div>
+
+          <!-- زر تبديل الوضع الداكن / الفاتح -->
+          <button
+            id="btn-theme-list"
+            type="button"
+            title="الوضع الداكن"
+            aria-label="الوضع الداكن"
+            class="theme-toggle-btn w-11 h-11 rounded-full border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black hover:bg-brand-lavender dark:hover:bg-brand-darkCardHover text-brand-purple dark:text-amber-400 flex items-center justify-center shrink-0 transition shadow-sm active:scale-95"
+          >
+            <!-- أيقونة القمر (في الوضع الفاتح) -->
+            <svg class="icon-moon w-5 h-5 dark:hidden" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+            <!-- أيقونة الشمس (في الوضع الداكن) -->
+            <svg class="icon-sun w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4.5" />
+              <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- شريط الفلتر النشط -->
+        <div id="active-filter-bar" class="hidden mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold animate-fade-in">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="active-filter-dot" class="w-2.5 h-2.5 rounded-full shrink-0"></span>
+            <span id="active-filter-text" class="truncate"></span>
+          </div>
+          <button
+            id="btn-clear-status-filter"
+            type="button"
+            class="px-2 py-0.5 rounded-lg bg-white/80 dark:bg-black/50 hover:bg-white dark:hover:bg-black text-gray-800 dark:text-white text-[11px] font-extrabold shrink-0 transition"
+          >
+            مسح ✕
+          </button>
+        </div>
+      </header>
+
+      <!-- شريط التبويبات -->
+      <nav class="grid grid-cols-2 border-b border-purple-100 dark:border-brand-darkBorder bg-white dark:bg-brand-darkCard shrink-0 transition-colors">
+        <button
+          id="tab-all-customers"
+          type="button"
+          class="py-3 text-center text-[14.5px] font-extrabold text-brand-purple dark:text-brand-neonBlue border-b-[3.5px] border-brand-purple dark:border-brand-purpleBright transition"
+        >
+          جميع العملاء (<span id="count-all">0</span>)
+        </button>
+        <button
+          id="tab-debt-customers"
+          type="button"
+          class="py-3 text-center text-[14.5px] font-semibold text-gray-500 dark:text-slate-400 border-b-[3.5px] border-transparent hover:text-brand-purple dark:hover:text-brand-neonBlue transition"
+        >
+          عليهم حساب (<span id="count-debt">0</span>)
+        </button>
+      </nav>
+
+      <!-- قائمة العملاء القابلة للتمرير -->
+      <main class="flex-1 left-scrollbar-wrapper px-2 py-3 bg-brand-bg dark:bg-brand-darkBg transition-colors">
+        <div id="customers-list" class="left-scrollbar-content flex flex-col gap-2.5 px-1.5 pb-24">
+          <!-- بطاقات العملاء -->
+        </div>
+      </main>
+
+      <!-- زر الإضافة العائم (FAB) أسفل اليسار في RTL -->
+      <button
+        id="fab-add-customer"
+        type="button"
+        title="إضافة عميل جديد"
+        aria-label="إضافة عميل جديد"
+        class="fixed sm:absolute bottom-5 left-5 z-40 w-14 h-14 rounded-2xl bg-brand-purpleBright hover:bg-brand-purple text-white shadow-fab flex items-center justify-center transition transform hover:scale-105 active:scale-95 cursor-pointer"
+      >
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- ==================== الصفحة الثانية: تفاصيل العميل ==================== -->
+    <div id="page-detail" class="hidden flex-col h-screen sm:h-[calc(100vh-1.5rem)] bg-brand-bg dark:bg-brand-darkBg transition-colors">
+
+      <!-- الرأس العلوي لصفحة التفاصيل -->
+      <header class="px-3.5 pt-3.5 pb-3 bg-white dark:bg-brand-darkCard border-b border-purple-100 dark:border-brand-darkBorder shrink-0 transition-colors">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <!-- زر الرجوع واسم العميل -->
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <button
+              id="btn-back"
+              type="button"
+              title="الرجوع لقائمة العملاء"
+              aria-label="الرجوع"
+              class="w-9 h-9 rounded-xl bg-brand-lavender dark:bg-black hover:bg-brand-lavenderHover dark:hover:bg-brand-darkCardHover text-brand-purple dark:text-brand-neonBlue flex items-center justify-center shrink-0 transition"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+            <div class="min-w-0">
+              <h2 id="detail-name" class="text-[16px] font-extrabold text-gray-900 dark:text-brand-neonBlue truncate leading-tight">اسم العميل</h2>
+              <p id="detail-phone" class="text-xs font-bold text-gray-500 dark:text-slate-400 text-right mt-0.5" dir="ltr">-</p>
+            </div>
+          </div>
+
+          <!-- أزرار الإجراءات السريعة + زر الثيم -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <a
+              id="detail-call-btn"
+              href="#"
+              title="اتصال هاتفي"
+              class="w-9 h-9 rounded-xl bg-brand-lavender dark:bg-black hover:bg-brand-lavenderHover dark:hover:bg-brand-darkCardHover text-brand-purple dark:text-brand-neonBlue flex items-center justify-center transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+              </svg>
+            </a>
+            <button
+              id="detail-whatsapp-btn"
+              type="button"
+              title="مراسلة واتساب"
+              class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center transition"
+            >
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.391c1.469.797 3.125 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.906-.125-.453-.141-1.031-.344-1.766-.656-3.109-1.344-5.141-4.5-5.297-4.703-.156-.203-1.266-1.688-1.266-3.219 0-1.531.797-2.281 1.078-2.594.281-.313.625-.391.828-.391.203 0 .422.016.609.016.188 0 .453-.078.703.531.266.625.891 2.172.969 2.328.078.156.125.344.016.547-.109.203-.156.344-.313.516-.156.172-.328.391-.469.516-.156.156-.328.328-.141.641.188.313.844 1.391 1.813 2.25 1.25 1.109 2.297 1.453 2.609 1.609.313.156.5.125.688-.078.188-.203.797-.922 1.016-1.234.219-.313.422-.266.719-.156.297.109 1.875.891 2.203 1.047.328.156.547.234.625.375.078.141.078.813-.172 1.516z"/>
+              </svg>
+            </button>
+            <button
+              id="detail-edit-btn"
+              type="button"
+              title="تعديل بيانات العميل"
+              class="w-9 h-9 rounded-xl bg-brand-lavender dark:bg-black hover:bg-brand-lavenderHover dark:hover:bg-brand-darkCardHover text-brand-purple dark:text-slate-200 flex items-center justify-center transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+              </svg>
+            </button>
+            <button
+              id="btn-theme-detail"
+              type="button"
+              title="الوضع الداكن"
+              aria-label="الوضع الداكن"
+              class="theme-toggle-btn w-9 h-9 rounded-xl border border-gray-200 dark:border-brand-darkBorder bg-white dark:bg-black hover:bg-brand-lavender dark:hover:bg-brand-darkCardHover text-brand-purple dark:text-amber-400 flex items-center justify-center transition"
+            >
+              <svg class="icon-moon w-4 h-4 dark:hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+              </svg>
+              <svg class="icon-sun w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="4.5" />
+                <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- شريط الملخص المالي (3 بطاقات - يُحسب حصراً على الأجهزة المسلمة) -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-purple-50/90 dark:bg-black border border-purple-100 dark:border-brand-darkBorder rounded-xl p-2 text-center">
+            <div class="text-[10.5px] font-bold text-gray-600 dark:text-slate-400 leading-tight">الإجمالي المستحق</div>
+            <div id="summary-delivered-total" class="text-sm sm:text-base font-extrabold text-brand-purple dark:text-purple-400 mt-1">0 ج</div>
+          </div>
+          <div class="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50 rounded-xl p-2 text-center">
+            <div class="text-[10.5px] font-bold text-gray-600 dark:text-slate-400 leading-tight">إجمالي المدفوع</div>
+            <div id="summary-paid-total" class="text-sm sm:text-base font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">0 ج</div>
+          </div>
+          <div id="summary-balance-card" class="bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-xl p-2 text-center">
+            <div class="text-[10.5px] font-bold text-gray-600 dark:text-slate-400 leading-tight">المتبقي عليه</div>
+            <div id="summary-balance" class="text-sm sm:text-base font-extrabold text-rose-700 dark:text-rose-400 mt-1">0 ج</div>
+          </div>
+        </div>
+
+        <!-- ملاحظة للأجهزة التي لم تُسلّم بعد -->
+        <div id="in-progress-pill" class="hidden mt-2 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-amber-800 dark:text-amber-300 text-[11px] font-bold flex items-center justify-between gap-2">
+          <span id="in-progress-text"></span>
+          <span class="text-[10px] opacity-80 shrink-0">خارج المستحق حتى التسليم</span>
+        </div>
+      </header>
+
+      <!-- التبويبات الفرعية لصفحة التفاصيل -->
+      <nav class="grid grid-cols-2 border-b border-purple-100 dark:border-brand-darkBorder bg-white dark:bg-brand-darkCard shrink-0 transition-colors">
+        <button
+          id="subtab-devices"
+          type="button"
+          class="py-3 text-center text-[14px] font-extrabold text-brand-purple dark:text-brand-neonBlue border-b-[3.5px] border-brand-purple dark:border-brand-purpleBright transition"
+        >
+          أجهزة الصيانة (<span id="detail-devices-count">0</span>)
+        </button>
+        <button
+          id="subtab-finance"
+          type="button"
+          class="py-3 text-center text-[14px] font-semibold text-gray-500 dark:text-slate-400 border-b-[3.5px] border-transparent hover:text-brand-purple dark:hover:text-brand-neonBlue transition"
+        >
+          الحركة المالية (<span id="detail-finance-count">0</span>)
+        </button>
+      </nav>
+
+      <!-- محتوى التبويبات الفرعية -->
+      <main class="flex-1 left-scrollbar-wrapper px-2 py-3 bg-brand-bg dark:bg-brand-darkBg transition-colors">
+        <div class="left-scrollbar-content px-1.5 pb-10">
+
+          <!-- تبويب أ: أجهزة الصيانة -->
+          <div id="panel-devices">
+            <button
+              id="btn-tab-add-device"
+              type="button"
+              class="w-full py-2.5 px-4 mb-3 rounded-2xl bg-brand-purpleBright hover:bg-brand-purple text-white font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 transition active:scale-[0.99]"
+            >
+              <span>+ إضافة جهاز جديد</span>
+            </button>
+            <div id="devices-list" class="flex flex-col gap-3">
+              <!-- بطاقات الأجهزة -->
+            </div>
+          </div>
+
+          <!-- تبويب ب: الحركة المالية -->
+          <div id="panel-finance" class="hidden">
+            <div class="grid grid-cols-2 gap-2 mb-3">
+              <button
+                id="btn-tab-add-payment"
+                type="button"
+                class="py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1 transition active:scale-[0.99]"
+              >
+                <span>+ تسجيل دفعة</span>
+              </button>
+              <button
+                id="btn-tab-whatsapp-statement"
+                type="button"
+                class="py-2.5 px-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 font-bold text-xs sm:text-sm flex items-center justify-center gap-1 transition active:scale-[0.99]"
+              >
+                <span>💬 إرسال كشف حساب واتساب</span>
+              </button>
+            </div>
+            <div id="finance-list" class="flex flex-col gap-2.5">
+              <!-- حركات الحساب -->
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+
+  </div>
+
+  <!-- ==================== النوافذ المنبثقة (Modals) ==================== -->
+
+  <!-- 1. نافذة إضافة / تعديل عميل -->
+  <div id="modal-customer" class="hidden fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-brand-darkCard border border-purple-100 dark:border-brand-darkBorder w-full max-w-[430px] max-h-[90vh] flex flex-col rounded-3xl shadow-2xl overflow-hidden animate-modal">
+      <div class="bg-brand-lavender dark:bg-black/60 px-5 py-4 flex items-center justify-between border-b border-brand-lavenderBorder dark:border-brand-darkBorder shrink-0">
+        <h2 id="modal-customer-title" class="text-base font-extrabold text-brand-purple dark:text-brand-neonBlue">إضافة عميل جديد</h2>
+        <button type="button" class="close-modal text-gray-500 dark:text-slate-400 hover:text-brand-purple dark:hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="form-customer" class="p-5 space-y-3.5 overflow-y-auto">
+        <input type="hidden" id="cust-id" />
+        <div>
+          <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">اسم العميل *</label>
+          <input id="cust-name" type="text" required placeholder="مثال: أحمد محمود" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white focus:border-brand-purpleBright focus:ring-2 focus:ring-brand-purpleBright/20 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">رقم الهاتف (اختياري)</label>
+          <input id="cust-phone" type="tel" placeholder="01012345678" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white focus:border-brand-purpleBright focus:ring-2 focus:ring-brand-purpleBright/20 outline-none text-sm text-left" dir="ltr" />
+        </div>
+
+        <!-- قسم اختياري قابل للطي لإضافة أول جهاز للعميل في خطوة واحدة -->
+        <div id="cust-first-device-section" class="border border-purple-100 dark:border-brand-darkBorder rounded-2xl overflow-hidden bg-brand-bg dark:bg-black/40">
+          <button
+            id="btn-toggle-first-device"
+            type="button"
+            class="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold text-brand-purple dark:text-brand-neonBlue hover:bg-brand-lavender/60 dark:hover:bg-brand-darkCardHover transition"
+          >
+            <span>+ إضافة جهاز صيانة للعميل (اختياري)</span>
+            <span id="first-device-chevron" class="transition-transform">▾</span>
+          </button>
+          <div id="first-device-fields" class="hidden p-3.5 pt-1 space-y-2.5 border-t border-purple-100 dark:border-brand-darkBorder">
+            <div>
+              <label class="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">موديل الجهاز</label>
+              <input id="cust-dev-model" type="text" placeholder="مثال: iPhone 13 / Samsung A54" class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">العطل</label>
+              <input id="cust-dev-issue" type="text" placeholder="مثال: تغيير شاشة" class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-xs" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">الحالة</label>
+                <select id="cust-dev-status" class="w-full px-2.5 py-2 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-xs font-bold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-gray-600 dark:text-slate-400 mb-1">السعر (ج)</label>
+                <input id="cust-dev-price" type="number" min="0" step="any" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-xs font-bold" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex gap-2.5 pt-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-brand-purpleBright hover:bg-brand-purple text-white font-bold text-sm transition">حفظ</button>
+          <button type="button" class="close-modal px-5 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold text-sm transition">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. نافذة إضافة / تعديل جهاز صيانة -->
+  <div id="modal-device" class="hidden fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-brand-darkCard border border-purple-100 dark:border-brand-darkBorder w-full max-w-[440px] max-h-[90vh] flex flex-col rounded-3xl shadow-2xl overflow-hidden animate-modal">
+      <div class="bg-brand-lavender dark:bg-black/60 px-5 py-4 flex items-center justify-between border-b border-brand-lavenderBorder dark:border-brand-darkBorder shrink-0">
+        <h2 id="modal-device-title" class="text-base font-extrabold text-brand-purple dark:text-brand-neonBlue">إضافة جهاز للصيانة</h2>
+        <button type="button" class="close-modal text-gray-500 dark:text-slate-400 hover:text-brand-purple dark:hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="form-device" class="p-5 space-y-3 overflow-y-auto">
+        <input type="hidden" id="dev-id" />
+        <input type="hidden" id="dev-customer-id" />
+        <div>
+          <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">موديل الجهاز *</label>
+          <input id="dev-model" type="text" required placeholder="مثال: iPhone 13 Pro / Samsung A54" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white focus:border-brand-purpleBright outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">العطل *</label>
+          <input id="dev-issue" type="text" required placeholder="مثال: تغيير شاشة + بطارية" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white focus:border-brand-purpleBright outline-none text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">السعر للعميل (ج) *</label>
+            <input id="dev-price" type="number" min="0" step="any" required placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white focus:border-brand-purpleBright outline-none text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">التكلفة (ج)</label>
+            <input id="dev-cost" type="number" min="0" step="any" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white focus:border-brand-purpleBright outline-none text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">الحالة</label>
+            <select id="dev-status" class="w-full px-3 py-2.5 rounded-xl border font-bold outline-none text-sm transition"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">IMEI / السيريال</label>
+            <input id="dev-imei" type="text" placeholder="اختياري" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-sm text-left" dir="ltr" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">الملحقات</label>
+          <input id="dev-accessories" type="text" placeholder="مثال: جراب / شريحة / بدون" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-sm" />
+        </div>
+        <div id="dev-initial-payment-wrap">
+          <label class="block text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1">دفعة مقدمة / عربون (اختياري)</label>
+          <input id="dev-initial-payment" type="number" min="0" step="any" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">ملاحظات</label>
+          <textarea id="dev-notes" rows="2" placeholder="رقم سري، حالة الجهاز..." class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-sm"></textarea>
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-brand-purpleBright hover:bg-brand-purple text-white font-bold text-sm transition">حفظ الجهاز</button>
+          <button type="button" class="close-modal px-5 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold text-sm transition">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. نافذة تسجيل دفعة مالية -->
+  <div id="modal-payment" class="hidden fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-brand-darkCard border border-purple-100 dark:border-brand-darkBorder w-full max-w-[420px] rounded-3xl shadow-2xl overflow-hidden animate-modal">
+      <div class="bg-emerald-50 dark:bg-emerald-950/50 px-5 py-4 flex items-center justify-between border-b border-emerald-100 dark:border-emerald-900/60">
+        <h2 class="text-base font-extrabold text-emerald-800 dark:text-emerald-300">تسجيل دفعة مالية</h2>
+        <button type="button" class="close-modal text-gray-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="form-payment" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">اختر الجهاز *</label>
+          <select id="pay-device-id" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-sm font-semibold"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">المبلغ (ج) *</label>
+            <input id="pay-amount" type="number" min="1" step="any" required placeholder="مثال: 200" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-sm font-extrabold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">التاريخ *</label>
+            <input id="pay-date" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-700 dark:text-slate-300 mb-1">ملاحظة / طريقة الدفع</label>
+          <input id="pay-note" type="text" placeholder="مثال: كاش / فودافون كاش / إنستاباي" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-brand-darkBorder bg-white dark:bg-black text-gray-900 dark:text-white outline-none text-sm" />
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition">تأكيد الدفعة</button>
+          <button type="button" class="close-modal px-5 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold text-sm transition">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. نافذة تأكيد الحذف (بديلة عن confirm) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-brand-darkCard border border-purple-100 dark:border-brand-darkBorder w-full max-w-[360px] rounded-3xl shadow-2xl p-5 text-center animate-modal">
+      <div class="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-3">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      </div>
+      <h3 id="confirm-title" class="text-base font-extrabold text-gray-900 dark:text-white mb-1">تأكيد الحذف</h3>
+      <p id="confirm-message" class="text-sm text-gray-600 dark:text-slate-400 mb-5">هل أنت متأكد من الحذف؟</p>
+      <div class="flex gap-2.5">
+        <button id="confirm-yes-btn" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition">نعم، احذف</button>
+        <button type="button" class="close-modal flex-1 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 font-bold text-sm transition">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- إشعار Toast عائم (يدعم زر إعادة المحاولة عند تعذر الاتصال) -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw]"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * نظام إدارة عملاء محل الصيانة - نسخة مستقرة مع Firebase + الوضع الداكن
+     * =========================================================================
+     */
+
+    const FIREBASE_ROOT = 'https://repairshop-e2483-default-rtdb.firebaseio.com';
+    const PRIMARY_PATH = '/central_elganbehy';
+    const CACHE_KEY = 'repairshop_cache_v3';
+    const THEME_KEY = 'repairshop_theme';
+
+    // الحالات الست القياسية باللغة العربية فقط
+    const STANDARD_STATUSES = [
+      'قيد الفحص',
+      'جاري الصيانة',
+      'بانتظار قطعة',
+      'جاهز للتسليم',
+      'تم التسليم',
+      'مرفوض / مرتجع'
+    ];
+    const NO_DEVICE_STATUS = 'بدون أجهزة';
+
+    // ألوان مميزة لكل حالة (متكيفة مع الوضع الفاتح والوضع الداكن)
+    const STATUS_PALETTE = {
+      'قيد الفحص': {
+        light: { bg: '#E0F2FE', text: '#0369A1', border: '#7DD3FC', dot: '#0284C7' },
+        dark:  { bg: 'rgba(14, 165, 233, 0.16)', text: '#38BDF8', border: 'rgba(56, 189, 248, 0.45)', dot: '#38BDF8' }
+      },
+      'جاري الصيانة': {
+        light: { bg: '#FEF3C7', text: '#B45309', border: '#FCD34D', dot: '#F59E0B' },
+        dark:  { bg: 'rgba(245, 158, 11, 0.16)', text: '#FBBF24', border: 'rgba(251, 191, 36, 0.45)', dot: '#FBBF24' }
+      },
+      'بانتظار قطعة': {
+        light: { bg: '#FCE7F3', text: '#BE185D', border: '#F9A8D4', dot: '#EC4899' },
+        dark:  { bg: 'rgba(236, 72, 153, 0.16)', text: '#F472B6', border: 'rgba(244, 114, 182, 0.45)', dot: '#F472B6' }
+      },
+      'جاهز للتسليم': {
+        light: { bg: '#DCFCE7', text: '#15803D', border: '#86EFAC', dot: '#16A34A' },
+        dark:  { bg: 'rgba(16, 185, 129, 0.16)', text: '#34D399', border: 'rgba(52, 211, 153, 0.45)', dot: '#34D399' }
+      },
+      'تم التسليم': {
+        light: { bg: '#EDE9FE', text: '#5B21B6', border: '#C4B5FD', dot: '#7C3AED' },
+        dark:  { bg: 'rgba(139, 92, 246, 0.2)', text: '#A78BFA', border: 'rgba(167, 139, 250, 0.45)', dot: '#A78BFA' }
+      },
+      'مرفوض / مرتجع': {
+        light: { bg: '#FEE2E2', text: '#B91C1C', border: '#FCA5A5', dot: '#DC2626' },
+        dark:  { bg: 'rgba(244, 63, 94, 0.16)', text: '#FB7185', border: 'rgba(251, 113, 133, 0.45)', dot: '#FB7185' }
+      },
+      'بدون أجهزة': {
+        light: { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1', dot: '#94A3B8' },
+        dark:  { bg: 'rgba(148, 163, 184, 0.14)', text: '#94A3B8', border: 'rgba(148, 163, 184, 0.35)', dot: '#94A3B8' }
+      }
+    };
+
+    const state = {
+      activeBaseUrl: FIREBASE_ROOT + PRIMARY_PATH,
+      customersNodeKey: 'customers',
+      devicesNodeKey: 'devices',
+      customers: [],
+      devices: [],
+      isLoading: true,
+      searchQuery: '',
+      activeStatusFilter: 'all',
+      activeListTab: 'all', // 'all' | 'debt'
+      currentCustomerId: null,
+      activeDetailTab: 'devices', // 'devices' | 'finance'
+      openMenuCustomerId: null,
+      confirmCallback: null
+    };
+
+    // ==================== توحيد الحالات والألوان ====================
+
+    function isDarkMode() {
+      return document.documentElement.classList.contains('dark');
+    }
+
+    function normalizeStatusToArabic(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return 'قيد الفحص';
+
+      const lower = s.toLowerCase().replace(/[\s-]+/g, '_');
+
+      if (
+        ['pending', 'waiting', 'check', 'checking', 'inspection', 'new', 'received', 'queue', 'diagnostic'].includes(lower) ||
+        ['قيد الفحص', 'قيد الانتظار', 'فحص', 'انتظار', 'تم الاستلام', 'مستلم', 'جديد', 'تحت الفحص'].includes(s)
+      ) {
+        return 'قيد الفحص';
+      }
+
+      if (
+        ['waiting_parts', 'waiting_part', 'parts', 'spare', 'pending_parts', 'on_hold', 'hold', 'need_parts'].includes(lower) ||
+        ['بانتظار قطعة', 'انتظار قطعة', 'قطعة غيار', 'نواقص', 'بانتظار قطع غيار'].includes(s) ||
+        s.includes('قطعة') || s.includes('قطع') || s.includes('نواقص')
+      ) {
+        return 'بانتظار قطعة';
+      }
+
+      if (
+        ['in_progress', 'repairing', 'working', 'maintenance', 'fixing', 'processing', 'in_repair'].includes(lower) ||
+        ['جاري الصيانة', 'تحت الصيانة', 'جاري العمل', 'قيد الصيانة', 'جاري الإصلاح', 'جاري الاصلاح'].includes(s) ||
+        s.includes('صيانة')
+      ) {
+        return 'جاري الصيانة';
+      }
+
+      if (
+        ['ready', 'done', 'completed', 'fixed', 'finished', 'tested', 'ready_for_pickup'].includes(lower) ||
+        ['جاهز للتسليم', 'جاهز', 'تم الإصلاح', 'تم الاصلاح'].includes(s) ||
+        s.includes('جاهز') || s.includes('إصلاح') || s.includes('اصلاح')
+      ) {
+        return 'جاهز للتسليم';
+      }
+
+      if (
+        ['delivered', 'handed', 'handed_over', 'closed', 'picked_up', 'collected'].includes(lower) ||
+        ['تم التسليم', 'مسلم', 'تم تسليم', 'تم تسليمه'].includes(s) ||
+        s.includes('تسليم')
+      ) {
+        return 'تم التسليم';
+      }
+
+      if (
+        ['rejected', 'cancelled', 'canceled', 'returned', 'unrepairable', 'failed', 'no_fix'].includes(lower) ||
+        ['مرفوض / مرتجع', 'مرفوض', 'مرتجع', 'ملغي', 'لا يصلح', 'لا يمكن إصلاحه'].includes(s) ||
+        s.includes('مرفوض') || s.includes('مرتجع') || s.includes('ملغي') || s.includes('لا يصلح')
+      ) {
+        return 'مرفوض / مرتجع';
+      }
+
+      return 'قيد الفحص';
+    }
+
+    function getStatusStyle(status) {
+      const key = status === NO_DEVICE_STATUS ? NO_DEVICE_STATUS : normalizeStatusToArabic(status);
+      const entry = STATUS_PALETTE[key] || STATUS_PALETTE['قيد الفحص'];
+      return isDarkMode() ? entry.dark : entry.light;
+    }
+
+    // ==================== أدوات مساعدة عامة ====================
+
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function nowISO() {
+      return new Date().toISOString();
+    }
+
+    function formatMoney(num) {
+      const val = Number(num) || 0;
+      return val.toLocaleString('en-US') + ' ج';
+    }
+
+    function formatShortDate(dateStr) {
+      if (!dateStr) return '-';
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return String(dateStr).slice(0, 10);
+      return d.toISOString().split('T')[0];
+    }
+
+    function formatWhatsAppPhone(phone) {
+      let clean = String(phone || '').replace(/[^\d]/g, '');
+      if (clean.startsWith('01') && clean.length === 11) {
+        clean = '2' + clean;
+      }
+      return clean;
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, options = {}) {
+      const { isError = false, retry = false } = options;
+      const toast = document.getElementById('toast');
+      toast.innerHTML = `
+        <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-2xl animate-fade-in ${
+          isError
+            ? 'bg-rose-600 text-white'
+            : 'bg-gray-900 dark:bg-brand-darkCard text-white border border-gray-700 dark:border-brand-darkBorder'
+        }">
+          <span>${escapeHTML(msg)}</span>
+          ${retry ? `<button type="button" onclick="fetchAllData(true)" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-[11px] font-extrabold shrink-0">إعادة المحاولة</button>` : ''}
+        </div>
+      `;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, retry ? 5500 : 2800);
+    }
+
+    // ==================== إدارة الثيم (فاتح / داكن) ====================
+
+    function updateThemeTooltips() {
+      const dark = isDarkMode();
+      const label = dark ? 'الوضع الفاتح' : 'الوضع الداكن';
+      document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+      });
+    }
+
+    function toggleTheme() {
+      const nextDark = !isDarkMode();
+      document.documentElement.classList.toggle('dark', nextDark);
+      try {
+        localStorage.setItem(THEME_KEY, nextDark ? 'dark' : 'light');
+      } catch (_) {}
+      updateThemeTooltips();
+      renderCurrentView();
+    }
+
+    // ==================== التخزين المحلي (Cache) ====================
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({
+          activeBaseUrl: state.activeBaseUrl,
+          customersNodeKey: state.customersNodeKey,
+          devicesNodeKey: state.devicesNodeKey,
+          customers: state.customers,
+          devices: state.devices,
+          savedAt: nowISO()
+        }));
+      } catch (_) {}
+    }
+
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.customers) && Array.isArray(parsed.devices)) {
+          if (parsed.activeBaseUrl) state.activeBaseUrl = parsed.activeBaseUrl;
+          if (parsed.customersNodeKey) state.customersNodeKey = parsed.customersNodeKey;
+          if (parsed.devicesNodeKey) state.devicesNodeKey = parsed.devicesNodeKey;
+          state.customers = parsed.customers;
+          state.devices = parsed.devices;
+          state.isLoading = false;
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    // ==================== طبقة Firebase الذكية والمرنة ====================
+
+    async function fetchJsonWithTimeout(url, timeoutMs = 10000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function toArrayFromFirebase(node) {
+      if (!node) return [];
+      if (Array.isArray(node)) {
+        return node
+          .map((item, idx) => (item && typeof item === 'object' ? { ...item, _fbKey: String(idx) } : null))
+          .filter(Boolean);
+      }
+      if (typeof node === 'object') {
+        return Object.entries(node)
+          .filter(([, item]) => item && typeof item === 'object')
+          .map(([key, item]) => ({ ...item, _fbKey: String(key) }));
+      }
+      return [];
+    }
+
+    function normalizePayments(rawPayments) {
+      if (!rawPayments) return [];
+      const arr = toArrayFromFirebase(rawPayments);
+      return arr.map((p, idx) => ({
+        id: String(p.id || p._fbKey || ('pay_' + idx)),
+        amount: Number(p.amount) || 0,
+        note: String(p.note || 'دفعة مالية'),
+        date: p.date || todayISO()
+      }));
+    }
+
+    function extractSchemaData(rootObj) {
+      if (!rootObj || typeof rootObj !== 'object') return null;
+
+      // تحديد أسماء العقد (customers / clients و devices / repairs)
+      const custKey = rootObj.customers ? 'customers' : (rootObj.clients ? 'clients' : 'customers');
+      const devKey = rootObj.devices ? 'devices' : (rootObj.repairs ? 'repairs' : 'devices');
+
+      const rawCustomers = toArrayFromFirebase(rootObj[custKey]);
+      const rawDevices = toArrayFromFirebase(rootObj[devKey]);
+      const rawTopPayments = toArrayFromFirebase(rootObj.payments);
+
+      if (rawCustomers.length === 0 && rawDevices.length === 0) {
+        return null;
+      }
+
+      const devicesMap = new Map();
+
+      // 1. معالجة الأجهزة المنفصلة
+      rawDevices.forEach((d, idx) => {
+        const id = String(d.id || d._fbKey || ('dev_' + idx));
+        devicesMap.set(id, {
+          id,
+          customerId: String(d.customerId || d.clientId || ''),
+          model: String(d.model || d.deviceName || d.name || 'جهاز'),
+          issue: String(d.issue || d.problem || d.fault || '-'),
+          imei: String(d.imei || d.serial || ''),
+          accessories: String(d.accessories || ''),
+          status: normalizeStatusToArabic(d.status),
+          price: Number(d.price ?? d.costToCustomer ?? d.total) || 0,
+          cost: Number(d.cost) || 0,
+          notes: String(d.notes || ''),
+          payments: normalizePayments(d.payments),
+          createdAt: d.createdAt || d.date || nowISO(),
+          updatedAt: d.updatedAt || d.createdAt || nowISO()
+        });
+      });
+
+      // 2. معالجة العملاء (واستخراج الأجهزة المتداخلة إن وجدت داخل العميل)
+      const customers = rawCustomers.map((c, idx) => {
+        const id = String(c.id || c._fbKey || ('cust_' + idx));
+
+        if (c.devices) {
+          const nested = toArrayFromFirebase(c.devices);
+          nested.forEach((nd, nIdx) => {
+            const devId = String(nd.id || nd._fbKey || (`dev_${id}_${nIdx}`));
+            if (!devicesMap.has(devId)) {
+              devicesMap.set(devId, {
+                id: devId,
+                customerId: id,
+                model: String(nd.model || nd.deviceName || 'جهاز'),
+                issue: String(nd.issue || nd.problem || '-'),
+                imei: String(nd.imei || ''),
+                accessories: String(nd.accessories || ''),
+                status: normalizeStatusToArabic(nd.status),
+                price: Number(nd.price ?? nd.total) || 0,
+                cost: Number(nd.cost) || 0,
+                notes: String(nd.notes || ''),
+                payments: normalizePayments(nd.payments),
+                createdAt: nd.createdAt || nowISO(),
+                updatedAt: nd.updatedAt || nd.createdAt || nowISO()
+              });
+            }
+          });
+        }
+
+        return {
+          id,
+          name: String(c.name || c.fullName || 'عميل بدون اسم'),
+          phone: String(c.phone || c.mobile || ''),
+          createdAt: c.createdAt || nowISO(),
+          updatedAt: c.updatedAt || c.createdAt || nowISO()
+        };
+      });
+
+      // 3. ربط الدفعات العلوية (إن وجدت كعقدة payments منفصلة)
+      if (rawTopPayments.length > 0) {
+        rawTopPayments.forEach((p, idx) => {
+          const devId = String(p.deviceId || '');
+          const payObj = {
+            id: String(p.id || p._fbKey || ('toppay_' + idx)),
+            amount: Number(p.amount) || 0,
+            note: String(p.note || 'دفعة مالية'),
+            date: p.date || todayISO()
+          };
+          if (devId && devicesMap.has(devId)) {
+            const target = devicesMap.get(devId);
+            if (!target.payments.some(ep => ep.id === payObj.id)) {
+              target.payments.push(payObj);
+            }
+          }
+        });
+      }
+
+      return {
+        customersNodeKey: custKey,
+        devicesNodeKey: devKey,
+        customers,
+        devices: Array.from(devicesMap.values())
+      };
+    }
+
+    async function fetchAllData(isRetry = false) {
+      if (state.customers.length === 0) {
+        state.isLoading = true;
+        renderSkeletons();
+      }
+
+      try {
+        // المحاولة الأولى: /central_elganbehy.json
+        let data = await fetchJsonWithTimeout(`${FIREBASE_ROOT}${PRIMARY_PATH}.json`, 10000);
+        let extracted = extractSchemaData(data);
+        let usedBaseUrl = FIREBASE_ROOT + PRIMARY_PATH;
+
+        // المحاولة الثانية (Fallback): إذا كان فارغاً، نتحقق من الجذر /.json
+        if (!extracted) {
+          const rootData = await fetchJsonWithTimeout(`${FIREBASE_ROOT}/.json`, 10000);
+          extracted = extractSchemaData(rootData);
+          if (extracted) {
+            usedBaseUrl = FIREBASE_ROOT;
+          } else if (rootData && typeof rootData === 'object') {
+            // البحث في أول عقدة فرعية تحتوي على customers/devices
+            for (const [subKey, subVal] of Object.entries(rootData)) {
+              if (subVal && typeof subVal === 'object') {
+                const subExtracted = extractSchemaData(subVal);
+                if (subExtracted) {
+                  extracted = subExtracted;
+                  usedBaseUrl = `${FIREBASE_ROOT}/${encodeURIComponent(subKey)}`;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        if (extracted) {
+          state.activeBaseUrl = usedBaseUrl;
+          state.customersNodeKey = extracted.customersNodeKey;
+          state.devicesNodeKey = extracted.devicesNodeKey;
+          state.customers = extracted.customers;
+          state.devices = extracted.devices;
+          saveLocalCache();
+        } else {
+          // قاعدة البيانات متصلة لكنها فارغة فعلاً
+          state.isLoading = false;
+        }
+
+        state.isLoading = false;
+        if (isRetry) showToast('تم تحديث البيانات بنجاح');
+        syncHashRouteOnLoad();
+        renderCurrentView();
+      } catch (err) {
+        console.warn('Firebase fetch failed, using local cache:', err);
+        state.isLoading = false;
+        showToast('تعذر الاتصال بقاعدة البيانات، جاري العمل بالنسخة المحلية', { isError: true, retry: true });
+        syncHashRouteOnLoad();
+        renderCurrentView();
+      }
+    }
+
+    async function syncRecordToFirebase(nodeKey, recordId, payload, method = 'PUT') {
+      const url = `${state.activeBaseUrl}/${nodeKey}/${encodeURIComponent(recordId)}.json`;
+      try {
+        const opts = method === 'DELETE'
+          ? { method: 'DELETE' }
+          : {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            };
+        const res = await fetch(url, opts);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return true;
+      } catch (err) {
+        console.warn('Firebase write failed (saved locally):', err);
+        showToast('تم الحفظ محلياً (تعذر المزامنة مع السيرفر)', { isError: true });
+        return false;
+      }
+    }
+
+    // ==================== الحسابات المالية ومنطق الحالة ====================
+
+    function getCustomerDevices(customerId) {
+      return state.devices
+        .filter(d => String(d.customerId) === String(customerId))
+        .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    }
+
+    function getDeviceFinancials(device) {
+      const price = Number(device.price) || 0;
+      const payments = Array.isArray(device.payments) ? device.payments : [];
+      const paid = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      const remaining = price - paid;
+      return { price, paid, remaining, payments };
+    }
+
+    /**
+     * قاعدة الحساب: المستحق والمدفوع والمتبقي تُحسب حصراً على الأجهزة التي حالتها 'تم التسليم'
+     */
+    function getCustomerFinancials(customerId) {
+      const devices = getCustomerDevices(customerId);
+      let deliveredPrice = 0;
+      let deliveredPaid = 0;
+      let inProgressCount = 0;
+      let inProgressPrice = 0;
+
+      devices.forEach(dev => {
+        const df = getDeviceFinancials(dev);
+        const st = normalizeStatusToArabic(dev.status);
+        if (st === 'تم التسليم') {
+          deliveredPrice += df.price;
+          deliveredPaid += df.paid;
+        } else if (st !== 'مرفوض / مرتجع') {
+          inProgressCount += 1;
+          inProgressPrice += df.price;
+        }
+      });
+
+      return {
+        devices,
+        deliveredPrice,
+        deliveredPaid,
+        deliveredRemaining: deliveredPrice - deliveredPaid,
+        inProgressCount,
+        inProgressPrice
+      };
+    }
+
+    function getPrimaryStatusForCustomer(devices) {
+      if (!devices || devices.length === 0) return NO_DEVICE_STATUS;
+
+      if (state.activeStatusFilter !== 'all' && state.activeStatusFilter !== NO_DEVICE_STATUS) {
+        const matched = devices.find(d => normalizeStatusToArabic(d.status) === state.activeStatusFilter);
+        if (matched) return normalizeStatusToArabic(matched.status);
+      }
+
+      const activeDev = devices.find(d => normalizeStatusToArabic(d.status) !== 'تم التسليم');
+      if (activeDev) return normalizeStatusToArabic(activeDev.status);
+
+      return normalizeStatusToArabic(devices[0].status);
+    }
+
+    // ==================== التنقل بين الصفحات ====================
+
+    function syncHashRouteOnLoad() {
+      if (!state.currentCustomerId && window.location.hash.startsWith('#customer-')) {
+        const hashId = decodeURIComponent(window.location.hash.replace('#customer-', ''));
+        if (state.customers.some(c => String(c.id) === hashId)) {
+          state.currentCustomerId = hashId;
+        }
+      }
+    }
+
+    function openCustomerDetails(customerId, push = true) {
+      state.currentCustomerId = String(customerId);
+      state.activeDetailTab = 'devices';
+      closeAllPopovers();
+      if (push) {
+        try {
+          history.pushState({ view: 'detail', customerId: state.currentCustomerId }, '', `#customer-${encodeURIComponent(state.currentCustomerId)}`);
+        } catch (_) {}
+      }
+      renderCurrentView();
+    }
+
+    function goBackToList(useHistoryBack = false) {
+      if (useHistoryBack && history.state && history.state.view === 'detail') {
+        history.back();
+        return;
+      }
+      state.currentCustomerId = null;
+      try {
+        history.replaceState({ view: 'list' }, '', window.location.pathname + window.location.search);
+      } catch (_) {}
+      renderCurrentView();
+    }
+
+    function renderCurrentView() {
+      const pageList = document.getElementById('page-list');
+      const pageDetail = document.getElementById('page-detail');
+
+      if (state.currentCustomerId) {
+        const exists = state.customers.find(c => String(c.id) === String(state.currentCustomerId));
+        if (exists) {
+          pageList.classList.add('hidden');
+          pageDetail.classList.remove('hidden');
+          pageDetail.classList.add('flex');
+          renderCustomerDetail();
+          return;
+        }
+        state.currentCustomerId = null;
+      }
+
+      pageDetail.classList.add('hidden');
+      pageDetail.classList.remove('flex');
+      pageList.classList.remove('hidden');
+      renderStatusFilterUI();
+      renderCustomersList();
+    }
+
+    // ==================== فلتر حالة الأجهزة ====================
+
+    function renderStatusFilterUI() {
+      const btn = document.getElementById('status-filter-btn');
+      const btnDot = document.getElementById('status-filter-dot');
+      const btnLabel = document.getElementById('status-filter-label');
+      const activeBar = document.getElementById('active-filter-bar');
+      const activeBarDot = document.getElementById('active-filter-dot');
+      const activeBarText = document.getElementById('active-filter-text');
+      const dropdown = document.getElementById('status-filter-dropdown');
+
+      const filterOptions = [...STANDARD_STATUSES, NO_DEVICE_STATUS];
+
+      const baseCustomers = state.activeListTab === 'debt'
+        ? state.customers.filter(c => getCustomerFinancials(c.id).deliveredRemaining > 0)
+        : state.customers;
+
+      const countForStatus = (st) => {
+        if (st === 'all') return baseCustomers.length;
+        if (st === NO_DEVICE_STATUS) {
+          return baseCustomers.filter(c => getCustomerDevices(c.id).length === 0).length;
+        }
+        return baseCustomers.filter(c =>
+          getCustomerDevices(c.id).some(d => normalizeStatusToArabic(d.status) === st)
+        ).length;
+      };
+
+      if (state.activeStatusFilter === 'all') {
+        btn.style.backgroundColor = '';
+        btn.style.borderColor = '';
+        btn.style.color = '';
+        btnDot.classList.add('hidden');
+        btnLabel.textContent = 'كل الحالات';
+        activeBar.classList.add('hidden');
+      } else {
+        const stStyle = getStatusStyle(state.activeStatusFilter);
+        btn.style.backgroundColor = stStyle.bg;
+        btn.style.borderColor = stStyle.border;
+        btn.style.color = stStyle.text;
+        btnDot.style.backgroundColor = stStyle.dot;
+        btnDot.classList.remove('hidden');
+        btnLabel.textContent = state.activeStatusFilter;
+
+        activeBar.style.backgroundColor = stStyle.bg;
+        activeBar.style.borderColor = stStyle.border;
+        activeBar.style.color = stStyle.text;
+        activeBarDot.style.backgroundColor = stStyle.dot;
+        activeBarText.textContent = `الحالة: ${state.activeStatusFilter}`;
+        activeBar.classList.remove('hidden');
+      }
+
+      let html = `
+        <button
+          type="button"
+          onclick="selectStatusFilter('all')"
+          class="w-full text-right px-3.5 py-2.5 text-xs sm:text-sm font-bold hover:bg-brand-lavender dark:hover:bg-brand-darkCardHover flex items-center justify-between gap-2 transition ${
+            state.activeStatusFilter === 'all'
+              ? 'bg-brand-lavender/70 dark:bg-brand-purpleBright/20 text-brand-purple dark:text-brand-neonBlue'
+              : 'text-gray-700 dark:text-slate-200'
+          }"
+        >
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-brand-purpleBright"></span>
+            <span>كل الحالات</span>
+          </span>
+          <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950 text-brand-purple dark:text-purple-300">${countForStatus('all')}</span>
+        </button>
+        <div class="my-1 border-t border-purple-100 dark:border-brand-darkBorder"></div>
+      `;
+
+      html += filterOptions.map(st => {
+        const stStyle = getStatusStyle(st);
+        const cnt = countForStatus(st);
+        const isSelected = state.activeStatusFilter === st;
+        return `
+          <button
+            type="button"
+            onclick="selectStatusFilter('${escapeHTML(st)}')"
+            class="w-full text-right px-3.5 py-2 text-xs sm:text-[13px] font-bold hover:bg-gray-50 dark:hover:bg-brand-darkCardHover flex items-center justify-between gap-2 transition ${isSelected ? '' : 'text-gray-700 dark:text-slate-200'}"
+            style="${isSelected ? `background-color:${stStyle.bg}; color:${stStyle.text};` : ''}"
+          >
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${stStyle.dot};"></span>
+              <span class="truncate">${escapeHTML(st)}</span>
+            </span>
+            <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full shrink-0" style="background-color:${stStyle.bg}; color:${stStyle.text}; border:1px solid ${stStyle.border};">
+              ${cnt}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      dropdown.innerHTML = html;
+    }
+
+    function selectStatusFilter(statusVal) {
+      state.activeStatusFilter = statusVal;
+      document.getElementById('status-filter-dropdown').classList.add('hidden');
+      renderStatusFilterUI();
+      renderCustomersList();
+    }
+
+    // ==================== عرض الصفحة الأولى (قائمة العملاء) ====================
+
+    function renderSkeletons() {
+      const container = document.getElementById('customers-list');
+      container.innerHTML = Array.from({ length: 6 }).map(() => `
+        <div class="bg-brand-lavender/70 dark:bg-brand-darkCard border border-brand-lavenderBorder dark:border-brand-darkBorder rounded-2xl p-3 flex items-center gap-3">
+          <div class="w-[54px] h-[46px] rounded-[12px] bg-purple-200/70 dark:bg-slate-800 skeleton shrink-0"></div>
+          <div class="flex-1">
+            <div class="h-4 w-2/3 rounded-lg bg-purple-200/70 dark:bg-slate-800 skeleton"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function getFilteredCustomers() {
+      let list = [...state.customers];
+
+      // 1. فلتر التبويب (عليهم حساب على أجهزة تم التسليم فقط)
+      if (state.activeListTab === 'debt') {
+        list = list.filter(c => getCustomerFinancials(c.id).deliveredRemaining > 0);
+      }
+
+      // 2. فلتر حالة الأجهزة
+      if (state.activeStatusFilter !== 'all') {
+        if (state.activeStatusFilter === NO_DEVICE_STATUS) {
+          list = list.filter(c => getCustomerDevices(c.id).length === 0);
+        } else {
+          list = list.filter(c =>
+            getCustomerDevices(c.id).some(d => normalizeStatusToArabic(d.status) === state.activeStatusFilter)
+          );
+        }
+      }
+
+      // 3. البحث بالاسم أو الهاتف أو موديل الجهاز
+      const q = state.searchQuery.trim().toLowerCase();
+      if (q) {
+        list = list.filter(c => {
+          const matchCustomer =
+            String(c.name || '').toLowerCase().includes(q) ||
+            String(c.phone || '').includes(q);
+          if (matchCustomer) return true;
+          const devs = getCustomerDevices(c.id);
+          return devs.some(d =>
+            String(d.model || '').toLowerCase().includes(q) ||
+            String(d.issue || '').toLowerCase().includes(q)
+          );
+        });
+      }
+
+      // 4. الترتيب: الأحدث أولاً
+      list.sort((a, b) => {
+        const da = new Date(a.createdAt || a.updatedAt || 0).getTime();
+        const db = new Date(b.createdAt || b.updatedAt || 0).getTime();
+        if (db !== da) return db - da;
+        return String(b.id).localeCompare(String(a.id));
+      });
+
+      return list;
+    }
+
+    function renderCustomersList() {
+      if (state.isLoading) {
+        renderSkeletons();
+        return;
+      }
+
+      const allCount = state.customers.length;
+      const debtCount = state.customers.filter(c => getCustomerFinancials(c.id).deliveredRemaining > 0).length;
+
+      document.getElementById('count-all').textContent = allCount;
+      document.getElementById('count-debt').textContent = debtCount;
+
+      const tabAll = document.getElementById('tab-all-customers');
+      const tabDebt = document.getElementById('tab-debt-customers');
+      const activeCls = 'py-3 text-center text-[14.5px] font-extrabold text-brand-purple dark:text-brand-neonBlue border-b-[3.5px] border-brand-purple dark:border-brand-purpleBright transition';
+      const inactiveCls = 'py-3 text-center text-[14.5px] font-semibold text-gray-500 dark:text-slate-400 border-b-[3.5px] border-transparent hover:text-brand-purple dark:hover:text-brand-neonBlue transition';
+
+      tabAll.className = state.activeListTab === 'all' ? activeCls : inactiveCls;
+      tabDebt.className = state.activeListTab === 'debt' ? activeCls : inactiveCls;
+
+      const container = document.getElementById('customers-list');
+      const filtered = getFilteredCustomers();
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-16 px-4">
+            <div class="w-16 h-16 rounded-2xl bg-brand-lavender dark:bg-brand-darkCard border border-purple-100 dark:border-brand-darkBorder text-brand-purple dark:text-brand-neonBlue flex items-center justify-center mx-auto mb-3">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </div>
+            <p class="text-base font-extrabold text-gray-800 dark:text-slate-200">لا يوجد عملاء</p>
+            <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">اضغط على زر (+) بالأسفل لإضافة عميل جديد</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map((customer, index) => {
+        const devices = getCustomerDevices(customer.id);
+        const serialNum = index + 1;
+        const isMenuOpen = state.openMenuCustomerId === String(customer.id);
+        const primaryStatus = getPrimaryStatusForCustomer(devices);
+        const stStyle = getStatusStyle(primaryStatus);
+
+        return `
+          <div
+            onclick="openCustomerDetails('${escapeHTML(customer.id)}')"
+            class="relative bg-brand-lavender hover:bg-brand-lavenderHover dark:bg-brand-darkCard dark:hover:bg-brand-darkCardHover border border-brand-lavenderBorder dark:border-brand-darkBorder rounded-[16px] p-2.5 sm:p-3 shadow-card flex items-center gap-3 cursor-pointer transition select-none"
+          >
+            <!-- يمين: شارة الرقم البنفسجية -->
+            <div class="w-[52px] h-[46px] rounded-[12px] bg-brand-purple dark:bg-brand-purpleBright text-white font-extrabold text-base flex items-center justify-center shrink-0 shadow-sm">
+              ${serialNum}
+            </div>
+
+            <!-- المنتصف: اسم العميل + شارة الحالة فقط في سطر واحد -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center flex-wrap gap-x-2 gap-y-1 leading-snug">
+                <span class="text-[15.5px] font-extrabold text-gray-900 dark:text-brand-neonBlue truncate max-w-full">
+                  ${escapeHTML(customer.name || 'عميل بدون اسم')}
+                </span>
+                <span
+                  class="inline-flex items-center gap-1 px-2 py-[2px] rounded-full font-extrabold leading-tight shrink-0"
+                  style="font-size:10.5px; background-color:${stStyle.bg}; color:${stStyle.text}; border:1px solid ${stStyle.border};"
+                >
+                  <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${stStyle.dot};"></span>
+                  <span>${escapeHTML(primaryStatus)}</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- يسار: قائمة الثلاث نقاط فقط -->
+            <div class="flex items-center shrink-0" onclick="event.stopPropagation()">
+              <div class="relative">
+                <button
+                  type="button"
+                  onclick="toggleCardMenu('${escapeHTML(customer.id)}')"
+                  title="خيارات"
+                  aria-label="خيارات"
+                  class="w-8 h-10 rounded-xl hover:bg-purple-200/60 dark:hover:bg-slate-800 text-brand-purple dark:text-slate-300 flex items-center justify-center transition"
+                >
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <circle cx="12" cy="5" r="2" />
+                    <circle cx="12" cy="12" r="2" />
+                    <circle cx="12" cy="19" r="2" />
+                  </svg>
+                </button>
+
+                <!-- القائمة المنبثقة للبطاقة -->
+                <div class="${isMenuOpen ? '' : 'hidden'} absolute left-0 top-10 w-44 bg-white dark:bg-brand-darkCard rounded-2xl shadow-2xl border border-purple-100 dark:border-brand-darkBorder py-1.5 z-30 animate-fade-in">
+                  <button
+                    type="button"
+                    onclick="openEditCustomerModal('${escapeHTML(customer.id)}'); closeAllPopovers();"
+                    class="w-full text-right px-3.5 py-2 text-xs font-bold text-gray-700 dark:text-slate-200 hover:bg-brand-lavender dark:hover:bg-brand-darkCardHover flex items-center gap-2"
+                  >
+                    <span>✏️ تعديل العميل</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="openAddDeviceModal('${escapeHTML(customer.id)}'); closeAllPopovers();"
+                    class="w-full text-right px-3.5 py-2 text-xs font-bold text-brand-purple dark:text-brand-neonBlue hover:bg-brand-lavender dark:hover:bg-brand-darkCardHover flex items-center gap-2"
+                  >
+                    <span>📱 إضافة جهاز</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="sendAccountStatementWhatsApp('${escapeHTML(customer.id)}'); closeAllPopovers();"
+                    class="w-full text-right px-3.5 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center gap-2"
+                  >
+                    <span>💬 واتساب</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="confirmDeleteCustomer('${escapeHTML(customer.id)}'); closeAllPopovers();"
+                    class="w-full text-right px-3.5 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2"
+                  >
+                    <span>🗑️ حذف العميل</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleCardMenu(id) {
+      state.openMenuCustomerId = state.openMenuCustomerId === String(id) ? null : String(id);
+      renderCustomersList();
+    }
+
+    function closeAllPopovers() {
+      if (state.openMenuCustomerId !== null) {
+        state.openMenuCustomerId = null;
+        renderCustomersList();
+      }
+      document.getElementById('status-filter-dropdown').classList.add('hidden');
+    }
+
+    // ==================== عرض الصفحة الثانية (تفاصيل العميل) ====================
+
+    function getCurrentCustomer() {
+      return state.customers.find(c => String(c.id) === String(state.currentCustomerId));
+    }
+
+    function renderCustomerDetail() {
+      const customer = getCurrentCustomer();
+      if (!customer) {
+        goBackToList(false);
+        return;
+      }
+
+      document.getElementById('detail-name').textContent = customer.name || 'عميل بدون اسم';
+      document.getElementById('detail-phone').textContent = customer.phone || 'بدون رقم هاتف';
+      const callBtn = document.getElementById('detail-call-btn');
+      if (customer.phone) {
+        callBtn.href = 'tel:' + customer.phone;
+        callBtn.classList.remove('opacity-40', 'pointer-events-none');
+      } else {
+        callBtn.href = '#';
+        callBtn.classList.add('opacity-40', 'pointer-events-none');
+      }
+
+      const fin = getCustomerFinancials(customer.id);
+
+      document.getElementById('summary-delivered-total').textContent = formatMoney(fin.deliveredPrice);
+      document.getElementById('summary-paid-total').textContent = formatMoney(fin.deliveredPaid);
+
+      const balCard = document.getElementById('summary-balance-card');
+      const balText = document.getElementById('summary-balance');
+
+      if (fin.deliveredRemaining > 0) {
+        balCard.className = 'bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 rounded-xl p-2 text-center';
+        balText.className = 'text-sm sm:text-base font-extrabold text-rose-700 dark:text-rose-400 mt-1';
+        balText.textContent = formatMoney(fin.deliveredRemaining);
+      } else if (fin.deliveredRemaining === 0) {
+        balCard.className = 'bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 rounded-xl p-2 text-center';
+        balText.className = 'text-sm sm:text-base font-extrabold text-emerald-700 dark:text-emerald-400 mt-1';
+        balText.textContent = 'خالص ✓';
+      } else {
+        balCard.className = 'bg-sky-50/90 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 rounded-xl p-2 text-center';
+        balText.className = 'text-sm sm:text-base font-extrabold text-sky-700 dark:text-sky-400 mt-1';
+        balText.textContent = `له ${formatMoney(Math.abs(fin.deliveredRemaining))}`;
+      }
+
+      const inProgressPill = document.getElementById('in-progress-pill');
+      if (fin.inProgressCount > 0) {
+        document.getElementById('in-progress-text').textContent = `🔧 أجهزة لم تُسلّم بعد (${fin.inProgressCount}): ${formatMoney(fin.inProgressPrice)}`;
+        inProgressPill.classList.remove('hidden');
+      } else {
+        inProgressPill.classList.add('hidden');
+      }
+
+      const devices = fin.devices;
+      const movements = buildFinanceMovements(devices);
+
+      document.getElementById('detail-devices-count').textContent = devices.length;
+      document.getElementById('detail-finance-count').textContent = movements.length;
+
+      const subDevices = document.getElementById('subtab-devices');
+      const subFinance = document.getElementById('subtab-finance');
+      const panelDevices = document.getElementById('panel-devices');
+      const panelFinance = document.getElementById('panel-finance');
+
+      const activeSubCls = 'py-3 text-center text-[14px] font-extrabold text-brand-purple dark:text-brand-neonBlue border-b-[3.5px] border-brand-purple dark:border-brand-purpleBright transition';
+      const inactiveSubCls = 'py-3 text-center text-[14px] font-semibold text-gray-500 dark:text-slate-400 border-b-[3.5px] border-transparent hover:text-brand-purple dark:hover:text-brand-neonBlue transition';
+
+      if (state.activeDetailTab === 'devices') {
+        subDevices.className = activeSubCls;
+        subFinance.className = inactiveSubCls;
+        panelDevices.classList.remove('hidden');
+        panelFinance.classList.add('hidden');
+      } else {
+        subFinance.className = activeSubCls;
+        subDevices.className = inactiveSubCls;
+        panelFinance.classList.remove('hidden');
+        panelDevices.classList.add('hidden');
+      }
+
+      renderDevicesList(devices);
+      renderFinanceList(movements);
+    }
+
+    function renderDevicesList(devices) {
+      const container = document.getElementById('devices-list');
+
+      if (devices.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 bg-brand-lavender/50 dark:bg-brand-darkCard rounded-2xl border border-dashed border-brand-lavenderBorder dark:border-brand-darkBorder">
+            <p class="text-sm font-extrabold text-gray-600 dark:text-slate-300">لا توجد أجهزة مسجلة لهذا العميل</p>
+            <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">اضغط على "+ إضافة جهاز جديد" بالأعلى</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = devices.map(dev => {
+        const df = getDeviceFinancials(dev);
+        const normStatus = normalizeStatusToArabic(dev.status);
+        const stStyle = getStatusStyle(normStatus);
+        const remColor = df.remaining > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400';
+
+        const statusOptions = STANDARD_STATUSES.map(st =>
+          `<option value="${escapeHTML(st)}" ${normStatus === st ? 'selected' : ''} class="bg-white dark:bg-brand-darkCard text-gray-900 dark:text-white">${escapeHTML(st)}</option>`
+        ).join('');
+
+        return `
+          <div class="bg-brand-lavender dark:bg-brand-darkCard border border-brand-lavenderBorder dark:border-brand-darkBorder rounded-2xl p-3.5 shadow-card">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="min-w-0 flex-1">
+                <h3 class="text-[15.5px] font-extrabold text-gray-900 dark:text-brand-neonBlue truncate">${escapeHTML(dev.model || 'جهاز')}</h3>
+                <p class="text-xs font-bold text-gray-700 dark:text-slate-300 mt-0.5">العطل: ${escapeHTML(dev.issue || '-')}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${stStyle.dot};"></span>
+                <select
+                  onchange="updateDeviceStatus('${escapeHTML(dev.id)}', this.value)"
+                  class="text-[11.5px] font-extrabold px-2.5 py-1.5 rounded-xl border outline-none cursor-pointer transition"
+                  style="background-color:${stStyle.bg}; color:${stStyle.text}; border-color:${stStyle.border};"
+                >
+                  ${statusOptions}
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-gray-600 dark:text-slate-400 mb-2.5">
+              <span>📅 <b>${formatShortDate(dev.createdAt)}</b></span>
+              ${dev.accessories ? `<span>📦 <b>${escapeHTML(dev.accessories)}</b></span>` : ''}
+              ${dev.imei ? `<span dir="ltr">IMEI: <b>${escapeHTML(dev.imei)}</b></span>` : ''}
+            </div>
+
+            ${dev.notes ? `<div class="text-[11.5px] text-brand-purple dark:text-purple-300 bg-white/80 dark:bg-black/50 rounded-xl px-2.5 py-1.5 mb-2.5 border border-purple-100 dark:border-brand-darkBorder">📝 ${escapeHTML(dev.notes)}</div>` : ''}
+
+            <!-- الشريط المالي للجهاز -->
+            <div class="grid grid-cols-3 gap-1.5 bg-white/85 dark:bg-black/60 rounded-xl p-2 border border-purple-100 dark:border-brand-darkBorder text-center mb-3">
+              <div>
+                <div class="text-[10px] font-bold text-gray-500 dark:text-slate-400">السعر</div>
+                <div class="text-xs font-extrabold text-brand-purple dark:text-purple-400">${formatMoney(df.price)}</div>
+              </div>
+              <div class="border-x border-purple-100 dark:border-brand-darkBorder">
+                <div class="text-[10px] font-bold text-gray-500 dark:text-slate-400">المدفوع</div>
+                <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">${formatMoney(df.paid)}</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-gray-500 dark:text-slate-400">المتبقي</div>
+                <div class="text-xs font-extrabold ${remColor}">${df.remaining <= 0 ? 'خالص' : formatMoney(df.remaining)}</div>
+              </div>
+            </div>
+
+            <!-- أزرار التحكم -->
+            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-purple-200/70 dark:border-brand-darkBorder">
+              <button
+                type="button"
+                onclick="openPaymentModal('${escapeHTML(dev.id)}')"
+                class="flex-1 py-1.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] font-bold transition"
+              >+ دفعة</button>
+              <button
+                type="button"
+                onclick="sendDeviceWhatsApp('${escapeHTML(dev.id)}')"
+                class="flex-1 py-1.5 px-2 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 hover:bg-emerald-200 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-[11.5px] font-bold transition"
+              >واتساب</button>
+              <button
+                type="button"
+                onclick="openEditDeviceModal('${escapeHTML(dev.id)}')"
+                class="py-1.5 px-3 rounded-xl bg-white dark:bg-black hover:bg-purple-100 dark:hover:bg-slate-800 text-brand-purple dark:text-slate-200 border border-purple-200 dark:border-brand-darkBorder text-[11.5px] font-bold transition"
+              >تعديل</button>
+              <button
+                type="button"
+                onclick="confirmDeleteDevice('${escapeHTML(dev.id)}')"
+                class="py-1.5 px-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 text-[11.5px] font-bold transition"
+              >حذف</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buildFinanceMovements(devices) {
+      const entries = [];
+      devices.forEach(dev => {
+        const normStatus = normalizeStatusToArabic(dev.status);
+        // إضافة مستحق الجهاز المسلم كحركة مالية
+        if (normStatus === 'تم التسليم' && (Number(dev.price) || 0) > 0) {
+          entries.push({
+            type: 'charge',
+            deviceId: dev.id,
+            model: dev.model || 'جهاز',
+            amount: Number(dev.price) || 0,
+            note: `مستحق صيانة (${dev.issue || 'صيانة'})`,
+            date: formatShortDate(dev.updatedAt || dev.createdAt),
+            sortTime: new Date(dev.updatedAt || dev.createdAt || 0).getTime()
+          });
+        }
+        // إضافة الدفعات المسجلة
+        const payments = Array.isArray(dev.payments) ? dev.payments : [];
+        payments.forEach(p => {
+          entries.push({
+            type: 'payment',
+            paymentId: p.id,
+            deviceId: dev.id,
+            model: dev.model || 'جهاز',
+            amount: Number(p.amount) || 0,
+            note: p.note || 'دفعة مالية',
+            date: formatShortDate(p.date),
+            sortTime: new Date(p.date || 0).getTime()
+          });
+        });
+      });
+      entries.sort((a, b) => b.sortTime - a.sortTime);
+      return entries;
+    }
+
+    function renderFinanceList(movements) {
+      const container = document.getElementById('finance-list');
+
+      if (movements.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 bg-brand-lavender/50 dark:bg-brand-darkCard rounded-2xl border border-dashed border-brand-lavenderBorder dark:border-brand-darkBorder">
+            <p class="text-sm font-extrabold text-gray-600 dark:text-slate-300">لا توجد حركات مالية بعد</p>
+            <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">سجّل دفعة جديدة أو سلّم جهازاً لتظهر الحركة هنا</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = movements.map(item => {
+        const isPay = item.type === 'payment';
+        return `
+          <div class="bg-brand-lavender/90 dark:bg-brand-darkCard border border-brand-lavenderBorder dark:border-brand-darkBorder rounded-2xl p-3 flex items-center justify-between gap-2.5">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap mb-0.5">
+                <span class="px-2 py-0.5 rounded-lg text-[10.5px] font-extrabold ${
+                  isPay
+                    ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-purple-100 dark:bg-purple-950/70 text-brand-purple dark:text-purple-300'
+                }">
+                  ${escapeHTML(item.model)}
+                </span>
+                <span class="text-[11px] font-bold text-gray-500 dark:text-slate-400">${escapeHTML(item.date)}</span>
+              </div>
+              <p class="text-xs font-bold text-gray-800 dark:text-slate-200 truncate">${escapeHTML(item.note)}</p>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="text-left">
+                <div class="text-sm font-extrabold ${isPay ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}" dir="ltr">
+                  ${isPay ? '+ ' : '- '}${formatMoney(item.amount)}
+                </div>
+                <div class="text-[10px] font-bold text-gray-500 dark:text-slate-400 text-center">${isPay ? 'دفعة' : 'مستحق'}</div>
+              </div>
+              ${isPay ? `
+                <button
+                  type="button"
+                  onclick="confirmDeletePayment('${escapeHTML(item.deviceId)}', '${escapeHTML(item.paymentId)}')"
+                  title="حذف الدفعة"
+                  class="w-7 h-7 rounded-lg bg-white dark:bg-black hover:bg-rose-100 dark:hover:bg-rose-950 text-rose-500 flex items-center justify-center transition"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== العمليات (Optimistic Updates + Firebase Sync) ====================
+
+    function updateDeviceStatus(deviceId, newStatus) {
+      const idx = state.devices.findIndex(d => String(d.id) === String(deviceId));
+      if (idx === -1) return;
+
+      const arabicStatus = normalizeStatusToArabic(newStatus);
+      const updated = { ...state.devices[idx], status: arabicStatus, updatedAt: nowISO() };
+      state.devices[idx] = updated;
+      saveLocalCache();
+      renderCustomerDetail();
+      showToast(`تم تحديث الحالة إلى "${arabicStatus}"`);
+      syncRecordToFirebase(state.devicesNodeKey, updated.id, updated, 'PUT');
+    }
+
+    function sendDeviceWhatsApp(deviceId) {
+      const dev = state.devices.find(d => String(d.id) === String(deviceId));
+      const customer = getCurrentCustomer();
+      if (!dev || !customer) return;
+      if (!customer.phone) {
+        showToast('لا يوجد رقم هاتف مسجل لهذا العميل', { isError: true });
+        return;
+      }
+
+      const df = getDeviceFinancials(dev);
+      const normStatus = normalizeStatusToArabic(dev.status);
+      const phone = formatWhatsAppPhone(customer.phone);
+
+      const msg = [
+        `مرحباً أ/ *${customer.name}* 👋`,
+        `تحديث بخصوص جهاز الصيانة الخاص بكم:`,
+        `📱 *الجهاز:* ${dev.model || '-'}`,
+        `🔧 *العطل:* ${dev.issue || '-'}`,
+        `📌 *الحالة:* ${normStatus}`,
+        dev.accessories ? `📦 *الملحقات:* ${dev.accessories}` : null,
+        `💰 *السعر:* ${formatMoney(df.price)}`,
+        `✅ *المدفوع:* ${formatMoney(df.paid)}`,
+        `📌 *المتبقي:* ${df.remaining <= 0 ? 'خالص' : formatMoney(df.remaining)}`
+      ].filter(Boolean).join('\n');
+
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function sendAccountStatementWhatsApp(customerId) {
+      const customer = state.customers.find(c => String(c.id) === String(customerId));
+      if (!customer) return;
+      if (!customer.phone) {
+        showToast('لا يوجد رقم هاتف مسجل لهذا العميل', { isError: true });
+        return;
+      }
+
+      const fin = getCustomerFinancials(customer.id);
+      const phone = formatWhatsAppPhone(customer.phone);
+
+      const devLines = fin.devices.length
+        ? fin.devices.map(d => {
+            const df = getDeviceFinancials(d);
+            return `- *${d.model}* (${normalizeStatusToArabic(d.status)}) | السعر: ${formatMoney(df.price)} | المدفوع: ${formatMoney(df.paid)}`;
+          }).join('\n')
+        : 'لا توجد أجهزة مسجلة';
+
+      const balText = fin.deliveredRemaining > 0
+        ? formatMoney(fin.deliveredRemaining)
+        : (fin.deliveredRemaining === 0 ? 'خالص الحساب' : `لكم رصيد ${formatMoney(Math.abs(fin.deliveredRemaining))}`);
+
+      const msg = [
+        `مرحباً أ/ *${customer.name}* 👋`,
+        `كشف حساب الصيانة الخاص بكم:`,
+        ``,
+        `📱 *الأجهزة:*`,
+        devLines,
+        ``,
+        `💰 *الإجمالي المستحق (تم التسليم):* ${formatMoney(fin.deliveredPrice)}`,
+        `✅ *المدفوع:* ${formatMoney(fin.deliveredPaid)}`,
+        `📌 *المتبقي:* ${balText}`
+      ].join('\n');
+
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    // ==================== النوافذ المنبثقة (Modals) ====================
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeAllModals() {
+      ['modal-customer', 'modal-device', 'modal-payment', 'modal-confirm'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    function applyStatusSelectStyle(selectEl) {
+      const stStyle = getStatusStyle(selectEl.value);
+      selectEl.style.backgroundColor = stStyle.bg;
+      selectEl.style.color = stStyle.text;
+      selectEl.style.borderColor = stStyle.border;
+    }
+
+    function populateStatusSelect(selectId, selectedStatus) {
+      const select = document.getElementById(selectId);
+      const norm = normalizeStatusToArabic(selectedStatus);
+      select.innerHTML = STANDARD_STATUSES.map(st =>
+        `<option value="${escapeHTML(st)}" ${st === norm ? 'selected' : ''} class="bg-white dark:bg-brand-darkCard text-gray-900 dark:text-white">${escapeHTML(st)}</option>`
+      ).join('');
+      if (selectId === 'dev-status') applyStatusSelectStyle(select);
+    }
+
+    function openAddCustomerModal() {
+      document.getElementById('modal-customer-title').textContent = 'إضافة عميل جديد';
+      document.getElementById('cust-id').value = '';
+      document.getElementById('cust-name').value = '';
+      document.getElementById('cust-phone').value = '';
+      document.getElementById('cust-dev-model').value = '';
+      document.getElementById('cust-dev-issue').value = '';
+      document.getElementById('cust-dev-price').value = '';
+      populateStatusSelect('cust-dev-status', 'قيد الفحص');
+      document.getElementById('cust-first-device-section').classList.remove('hidden');
+      document.getElementById('first-device-fields').classList.add('hidden');
+      document.getElementById('first-device-chevron').style.transform = 'rotate(0deg)';
+      openModal('modal-customer');
+      setTimeout(() => document.getElementById('cust-name').focus(), 60);
+    }
+
+    function openEditCustomerModal(customerId) {
+      const cust = state.customers.find(c => String(c.id) === String(customerId));
+      if (!cust) return;
+      document.getElementById('modal-customer-title').textContent = 'تعديل بيانات العميل';
+      document.getElementById('cust-id').value = cust.id;
+      document.getElementById('cust-name').value = cust.name || '';
+      document.getElementById('cust-phone').value = cust.phone || '';
+      document.getElementById('cust-first-device-section').classList.add('hidden');
+      openModal('modal-customer');
+    }
+
+    function openAddDeviceModal(targetCustomerId = '') {
+      const custId = targetCustomerId || state.currentCustomerId;
+      if (!custId) return;
+      document.getElementById('modal-device-title').textContent = 'إضافة جهاز للصيانة';
+      document.getElementById('dev-id').value = '';
+      document.getElementById('dev-customer-id').value = custId;
+      document.getElementById('dev-model').value = '';
+      document.getElementById('dev-issue').value = '';
+      document.getElementById('dev-price').value = '';
+      document.getElementById('dev-cost').value = '';
+      populateStatusSelect('dev-status', 'قيد الفحص');
+      document.getElementById('dev-imei').value = '';
+      document.getElementById('dev-accessories').value = '';
+      document.getElementById('dev-initial-payment').value = '';
+      document.getElementById('dev-initial-payment-wrap').classList.remove('hidden');
+      document.getElementById('dev-notes').value = '';
+      openModal('modal-device');
+    }
+
+    function openEditDeviceModal(deviceId) {
+      const dev = state.devices.find(d => String(d.id) === String(deviceId));
+      if (!dev) return;
+      document.getElementById('modal-device-title').textContent = 'تعديل بيانات الجهاز';
+      document.getElementById('dev-id').value = dev.id;
+      document.getElementById('dev-customer-id').value = dev.customerId;
+      document.getElementById('dev-model').value = dev.model || '';
+      document.getElementById('dev-issue').value = dev.issue || '';
+      document.getElementById('dev-price').value = dev.price ?? '';
+      document.getElementById('dev-cost').value = dev.cost ?? '';
+      populateStatusSelect('dev-status', normalizeStatusToArabic(dev.status));
+      document.getElementById('dev-imei').value = dev.imei || '';
+      document.getElementById('dev-accessories').value = dev.accessories || '';
+      document.getElementById('dev-initial-payment-wrap').classList.add('hidden');
+      document.getElementById('dev-notes').value = dev.notes || '';
+      openModal('modal-device');
+    }
+
+    function openPaymentModal(preselectedDeviceId = '') {
+      const customer = getCurrentCustomer();
+      if (!customer) return;
+      const devices = getCustomerDevices(customer.id);
+
+      if (devices.length === 0) {
+        showToast('أضف جهازاً للعميل أولاً لتسجيل دفعة عليه', { isError: true });
+        return;
+      }
+
+      const select = document.getElementById('pay-device-id');
+      select.innerHTML = devices.map(d => {
+        const df = getDeviceFinancials(d);
+        return `<option value="${escapeHTML(d.id)}" ${String(d.id) === String(preselectedDeviceId) ? 'selected' : ''}>
+          ${escapeHTML(d.model)} (${normalizeStatusToArabic(d.status)}) - متبقي ${formatMoney(Math.max(0, df.remaining))}
+        </option>`;
+      }).join('');
+
+      document.getElementById('pay-amount').value = '';
+      document.getElementById('pay-date').value = todayISO();
+      document.getElementById('pay-note').value = '';
+      openModal('modal-payment');
+    }
+
+    function showConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      state.confirmCallback = onConfirm;
+      openModal('modal-confirm');
+    }
+
+    function confirmDeleteCustomer(customerId) {
+      const cust = state.customers.find(c => String(c.id) === String(customerId));
+      if (!cust) return;
+      showConfirmModal(
+        'حذف العميل',
+        `هل أنت متأكد من حذف العميل "${cust.name}"؟`,
+        () => {
+          state.customers = state.customers.filter(c => String(c.id) !== String(customerId));
+          saveLocalCache();
+          showToast('تم حذف العميل');
+          if (String(state.currentCustomerId) === String(customerId)) {
+            goBackToList(false);
+          } else {
+            renderCurrentView();
+          }
+          syncRecordToFirebase(state.customersNodeKey, cust.id, null, 'DELETE');
+        }
+      );
+    }
+
+    function confirmDeleteDevice(deviceId) {
+      const dev = state.devices.find(d => String(d.id) === String(deviceId));
+      if (!dev) return;
+      showConfirmModal(
+        'حذف الجهاز',
+        `هل أنت متأكد من حذف الجهاز "${dev.model}"؟`,
+        () => {
+          state.devices = state.devices.filter(d => String(d.id) !== String(deviceId));
+          saveLocalCache();
+          showToast('تم حذف الجهاز');
+          renderCustomerDetail();
+          syncRecordToFirebase(state.devicesNodeKey, dev.id, null, 'DELETE');
+        }
+      );
+    }
+
+    function confirmDeletePayment(deviceId, paymentId) {
+      const idx = state.devices.findIndex(d => String(d.id) === String(deviceId));
+      if (idx === -1) return;
+      showConfirmModal(
+        'حذف الدفعة',
+        'هل أنت متأكد من حذف هذه الدفعة المالية؟',
+        () => {
+          const dev = state.devices[idx];
+          const updatedPayments = (dev.payments || []).filter(p => String(p.id) !== String(paymentId));
+          const updatedDev = { ...dev, payments: updatedPayments, updatedAt: nowISO() };
+          state.devices[idx] = updatedDev;
+          saveLocalCache();
+          showToast('تم حذف الدفعة المالية');
+          renderCustomerDetail();
+          syncRecordToFirebase(state.devicesNodeKey, updatedDev.id, updatedDev, 'PUT');
+        }
+      );
+    }
+
+    // ==================== ربط جميع الأحداث (بشكل متزامن ومضمون) ====================
+
+    function initEvents() {
+      // أزرار تبديل الثيم
+      document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', toggleTheme);
+      });
+
+      // زر الإضافة العائم (FAB)
+      document.getElementById('fab-add-customer').addEventListener('click', openAddCustomerModal);
+
+      // طي وفتح قسم إضافة أول جهاز داخل نافذة العميل
+      document.getElementById('btn-toggle-first-device').addEventListener('click', () => {
+        const fields = document.getElementById('first-device-fields');
+        const chev = document.getElementById('first-device-chevron');
+        const isHidden = fields.classList.toggle('hidden');
+        chev.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+      });
+
+      // البحث
+      const searchInput = document.getElementById('search-input');
+      const clearBtn = document.getElementById('clear-search-btn');
+
+      searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        clearBtn.classList.toggle('hidden', !state.searchQuery);
+        renderCustomersList();
+      });
+
+      clearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        state.searchQuery = '';
+        clearBtn.classList.add('hidden');
+        renderCustomersList();
+      });
+
+      // فلتر حالة الأجهزة
+      const statusFilterBtn = document.getElementById('status-filter-btn');
+      const statusFilterDropdown = document.getElementById('status-filter-dropdown');
+
+      statusFilterBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        renderStatusFilterUI();
+        statusFilterDropdown.classList.toggle('hidden');
+      });
+
+      document.getElementById('btn-clear-status-filter').addEventListener('click', () => {
+        selectStatusFilter('all');
+      });
+
+      document.addEventListener('click', closeAllPopovers);
+
+      // تبويبات الصفحة الأولى
+      document.getElementById('tab-all-customers').addEventListener('click', () => {
+        state.activeListTab = 'all';
+        renderStatusFilterUI();
+        renderCustomersList();
+      });
+      document.getElementById('tab-debt-customers').addEventListener('click', () => {
+        state.activeListTab = 'debt';
+        renderStatusFilterUI();
+        renderCustomersList();
+      });
+
+      // أزرار الصفحة الثانية
+      document.getElementById('btn-back').addEventListener('click', () => goBackToList(true));
+      document.getElementById('detail-whatsapp-btn').addEventListener('click', () => {
+        if (state.currentCustomerId) sendAccountStatementWhatsApp(state.currentCustomerId);
+      });
+      document.getElementById('btn-tab-whatsapp-statement').addEventListener('click', () => {
+        if (state.currentCustomerId) sendAccountStatementWhatsApp(state.currentCustomerId);
+      });
+      document.getElementById('detail-edit-btn').addEventListener('click', () => {
+        if (state.currentCustomerId) openEditCustomerModal(state.currentCustomerId);
+      });
+      document.getElementById('btn-tab-add-device').addEventListener('click', () => openAddDeviceModal());
+      document.getElementById('btn-tab-add-payment').addEventListener('click', () => openPaymentModal());
+
+      // التبويبات الفرعية
+      document.getElementById('subtab-devices').addEventListener('click', () => {
+        state.activeDetailTab = 'devices';
+        renderCustomerDetail();
+      });
+      document.getElementById('subtab-finance').addEventListener('click', () => {
+        state.activeDetailTab = 'finance';
+        renderCustomerDetail();
+      });
+
+      // تلوين قائمة الحالة داخل نافذة الجهاز
+      document.getElementById('dev-status').addEventListener('change', (e) => {
+        applyStatusSelectStyle(e.target);
+      });
+
+      // إغلاق النوافذ المنبثقة
+      document.querySelectorAll('.close-modal').forEach(btn => {
+        btn.addEventListener('click', closeAllModals);
+      });
+      ['modal-customer', 'modal-device', 'modal-payment', 'modal-confirm'].forEach(id => {
+        document.getElementById(id).addEventListener('click', (e) => {
+          if (e.target.id === id) closeAllModals();
+        });
+      });
+
+      // تأكيد الحذف
+      document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+        const cb = state.confirmCallback;
+        state.confirmCallback = null;
+        closeAllModals();
+        if (typeof cb === 'function') cb();
+      });
+
+      // حفظ العميل (مع دعم إضافة جهاز اختياري في نفس الخطوة)
+      document.getElementById('form-customer').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('cust-id').value;
+        const name = document.getElementById('cust-name').value.trim();
+        const phone = document.getElementById('cust-phone').value.trim();
+        if (!name) return;
+
+        const isNew = !id;
+        let custObj;
+
+        if (isNew) {
+          custObj = {
+            id: 'cust_' + Date.now(),
+            name,
+            phone,
+            createdAt: nowISO(),
+            updatedAt: nowISO()
+          };
+          state.customers.unshift(custObj);
+
+          // التحقق من إدخال جهاز صيانة اختياري
+          const devModel = document.getElementById('cust-dev-model').value.trim();
+          if (devModel) {
+            const devObj = {
+              id: 'dev_' + (Date.now() + 1),
+              customerId: custObj.id,
+              model: devModel,
+              issue: document.getElementById('cust-dev-issue').value.trim() || '-',
+              imei: '',
+              accessories: '',
+              status: normalizeStatusToArabic(document.getElementById('cust-dev-status').value),
+              price: Number(document.getElementById('cust-dev-price').value) || 0,
+              cost: 0,
+              notes: '',
+              payments: [],
+              createdAt: nowISO(),
+              updatedAt: nowISO()
+            };
+            state.devices.unshift(devObj);
+            syncRecordToFirebase(state.devicesNodeKey, devObj.id, devObj, 'PUT');
+          }
+        } else {
+          const idx = state.customers.findIndex(c => String(c.id) === String(id));
+          if (idx === -1) return;
+          custObj = { ...state.customers[idx], name, phone, updatedAt: nowISO() };
+          state.customers[idx] = custObj;
+        }
+
+        saveLocalCache();
+        closeAllModals();
+        renderCurrentView();
+        showToast(isNew ? 'تمت إضافة العميل بنجاح' : 'تم تحديث بيانات العميل');
+        syncRecordToFirebase(state.customersNodeKey, custObj.id, custObj, 'PUT');
+      });
+
+      // حفظ الجهاز
+      document.getElementById('form-device').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const targetCustId = document.getElementById('dev-customer-id').value || state.currentCustomerId;
+        if (!targetCustId) return;
+
+        const devId = document.getElementById('dev-id').value;
+        const model = document.getElementById('dev-model').value.trim();
+        const issue = document.getElementById('dev-issue').value.trim();
+        if (!model || !issue) return;
+
+        const price = Number(document.getElementById('dev-price').value) || 0;
+        const cost = Number(document.getElementById('dev-cost').value) || 0;
+        const status = normalizeStatusToArabic(document.getElementById('dev-status').value);
+        const imei = document.getElementById('dev-imei').value.trim();
+        const accessories = document.getElementById('dev-accessories').value.trim();
+        const notes = document.getElementById('dev-notes').value.trim();
+        const initialPay = Number(document.getElementById('dev-initial-payment').value) || 0;
+
+        const isNew = !devId;
+        let devObj;
+
+        if (isNew) {
+          const payments = [];
+          if (initialPay > 0) {
+            payments.push({
+              id: 'pay_' + Date.now(),
+              amount: initialPay,
+              note: 'دفعة مقدمة عند الاستلام',
+              date: todayISO()
+            });
+          }
+          devObj = {
+            id: 'dev_' + Date.now(),
+            customerId: String(targetCustId),
+            model,
+            issue,
+            imei,
+            accessories,
+            status,
+            price,
+            cost,
+            notes,
+            payments,
+            createdAt: nowISO(),
+            updatedAt: nowISO()
+          };
+          state.devices.unshift(devObj);
+        } else {
+          const idx = state.devices.findIndex(d => String(d.id) === String(devId));
+          if (idx === -1) return;
+          devObj = {
+            ...state.devices[idx],
+            model,
+            issue,
+            imei,
+            accessories,
+            status,
+            price,
+            cost,
+            notes,
+            updatedAt: nowISO()
+          };
+          state.devices[idx] = devObj;
+        }
+
+        saveLocalCache();
+        closeAllModals();
+        renderCurrentView();
+        showToast(isNew ? 'تمت إضافة الجهاز بنجاح' : 'تم تحديث بيانات الجهاز');
+        syncRecordToFirebase(state.devicesNodeKey, devObj.id, devObj, 'PUT');
+      });
+
+      // حفظ الدفعة المالية
+      document.getElementById('form-payment').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const deviceId = document.getElementById('pay-device-id').value;
+        const amount = Number(document.getElementById('pay-amount').value) || 0;
+        const date = document.getElementById('pay-date').value || todayISO();
+        const note = document.getElementById('pay-note').value.trim() || 'دفعة مالية';
+
+        if (!deviceId || amount <= 0) return;
+        const idx = state.devices.findIndex(d => String(d.id) === String(deviceId));
+        if (idx === -1) return;
+
+        const dev = state.devices[idx];
+        const newPayment = {
+          id: 'pay_' + Date.now(),
+          amount,
+          note,
+          date
+        };
+
+        const updatedDev = {
+          ...dev,
+          payments: [...(dev.payments || []), newPayment],
+          updatedAt: nowISO()
+        };
+        state.devices[idx] = updatedDev;
+
+        saveLocalCache();
+        closeAllModals();
+        renderCustomerDetail();
+        showToast('تم تسجيل الدفعة المالية بنجاح');
+        syncRecordToFirebase(state.devicesNodeKey, updatedDev.id, updatedDev, 'PUT');
+      });
+
+      // دعم زر الرجوع في المتصفح والموبايل
+      window.addEventListener('popstate', (e) => {
+        if (e.state && e.state.view === 'detail' && e.state.customerId) {
+          state.currentCustomerId = String(e.state.customerId);
+        } else {
+          state.currentCustomerId = null;
+        }
+        renderCurrentView();
+      });
+    }
+
+    // التشغيل الأولي: ربط الأحداث أولاً ثم عرض الكاش المحلي ثم المزامنة مع Firebase
+    window.addEventListener('DOMContentLoaded', () => {
+      updateThemeTooltips();
+      initEvents();
+      const hasCache = loadLocalCache();
+      if (hasCache) {
+        syncHashRouteOnLoad();
+        renderCurrentView();
+      }
+      fetchAllData(false);
+    });
+  </script>
+</body>
+</html>
