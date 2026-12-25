@@ -3,10 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>إدارة العملاء</title>
+  <title>الجنبيهي للصيانة وإدارة العملاء</title>
 
   <!-- وسوم PWA -->
-  <meta id="meta-theme-color" name="theme-color" content="#6E38A8" />
+  <meta id="meta-theme-color" name="theme-color" content="#B8860B" />
+  <meta name="application-name" content="الجنبيهي للصيانة" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -19,25 +23,25 @@
 
   <style>
     :root {
-      --bg-outer: #F3ECF9;
-      --bg-app: #FAF8FC;
+      --bg-outer: #F5F5F5;
+      --bg-app: #FFFFFF;
       --bg-surface: #FFFFFF;
-      --bg-card: #F3ECF9;
-      --bg-card-hover: #EAE0F6;
+      --bg-card: #F5F5F5;
+      --bg-card-hover: #F1F1F1;
       --bg-input: #FFFFFF;
-      --bg-soft: #F7F2FC;
-      --border-main: #E4D7F3;
-      --border-input: #D5C2EC;
-      --text-main: #1E1B4B;
-      --text-customer: #1E1B4B;
+      --bg-soft: #FAFAFA;
+      --border-main: #E5E5E5;
+      --border-input: #D6D6D6;
+      --text-main: #171717;
+      --text-customer: #171717;
       --text-muted: #64748B;
-      --purple: #6E38A8;
-      --purple-bright: #7C3AED;
-      --purple-soft: #EFE6FA;
-      --scroll-track: #EFE6FA;
-      --scroll-thumb: #8B5CF6;
-      --shadow-card: 0 2px 6px rgba(110, 56, 168, 0.07);
-      --shadow-shell: 0 12px 36px rgba(30, 27, 75, 0.12);
+      --purple: #B8860B;
+      --purple-bright: #D4A32A;
+      --purple-soft: #FFF5D9;
+      --scroll-track: #FFF5D9;
+      --scroll-thumb: #C18A12;
+      --shadow-card: 0 2px 6px rgba(184, 134, 11, 0.08);
+      --shadow-shell: 0 12px 36px rgba(0, 0, 0, 0.10);
       --shadow-pop: 0 14px 36px rgba(15, 23, 42, 0.24);
       --green: #16A34A;
       --green-bg: #ECFDF5;
@@ -61,13 +65,13 @@
       --border-main: #222638;
       --border-input: #2C324A;
       --text-main: #F1F5F9;
-      --text-customer: #38BDF8;
+      --text-customer: #E2B94B;
       --text-muted: #94A3B8;
-      --purple: #7C3AED;
-      --purple-bright: #8B5CF6;
-      --purple-soft: rgba(124, 58, 237, 0.2);
+      --purple: #D4A32A;
+      --purple-bright: #C18A12;
+      --purple-soft: rgba(212, 163, 42, 0.16);
       --scroll-track: #11131C;
-      --scroll-thumb: #7C3AED;
+      --scroll-thumb: #B8860B;
       --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.45);
       --shadow-shell: 0 12px 40px rgba(0, 0, 0, 0.8);
       --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.85);
@@ -218,7 +222,7 @@
       font-size: 16px;
     }
 
-    html.dark .icon-circle { color: #38BDF8; }
+    html.dark .icon-circle { color: #E2B94B; }
     .icon-circle:hover { background: var(--bg-soft); }
     .icon-circle:active { transform: scale(0.94); }
 
@@ -333,7 +337,7 @@
     }
 
     html.dark .tab-btn.active {
-      color: #38BDF8;
+      color: #E2B94B;
       border-bottom-color: var(--purple-bright);
     }
 
@@ -495,7 +499,7 @@
       font-size: 16px;
     }
 
-    html.dark .sq-btn { color: #38BDF8; }
+    html.dark .sq-btn { color: #E2B94B; }
     .sq-btn.disabled { opacity: 0.35; pointer-events: none; }
 
     .detail-name {
@@ -747,7 +751,7 @@
     }
 
     html.dark .hidden-completed-note:hover {
-      color: #38BDF8;
+      color: #E2B94B;
     }
 
     /* النوافذ المنبثقة والقائمة السفلية */
@@ -819,7 +823,7 @@
     }
 
     .modal-title { margin: 0; font-size: 15px; font-weight: 800; color: var(--purple); }
-    html.dark .modal-title { color: #38BDF8; }
+    html.dark .modal-title { color: #E2B94B; }
 
     .close-x {
       width: 30px;
@@ -895,7 +899,7 @@
       color: var(--purple);
     }
 
-    html.dark .collapsible-btn { color: #38BDF8; }
+    html.dark .collapsible-btn { color: #E2B94B; }
 
     .collapsible-body {
       padding: 9px 11px 11px;
@@ -947,10 +951,6 @@
             <button id="btn-clear-search" type="button" class="clear-btn hidden" data-action="clear-search" aria-label="مسح">×</button>
           </div>
           <button type="button" class="icon-circle theme-toggle" data-action="toggle-theme" title="تبديل الوضع">🌙</button>
-          <button id="btn-pwa" type="button" class="icon-circle" data-action="open-pwa" title="تثبيت التطبيق">
-            <span id="pwa-ready-dot" class="ready-dot hidden"></span>
-            ⬇
-          </button>
         </div>
 
         <div class="row-2">
@@ -1292,26 +1292,6 @@
     </div>
   </div>
 
-  <!-- ==================== 7. نافذة تثبيت PWA ==================== -->
-  <div id="modal-pwa" class="backdrop hidden" data-backdrop="true">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h3 class="modal-title">تثبيت التطبيق (PWA)</h3>
-        <button type="button" class="close-x" data-action="close-modals">✕</button>
-      </div>
-      <div class="modal-body">
-        <button id="btn-pwa-native" type="button" class="block-btn hidden" data-action="pwa-install-now">تثبيت التطبيق الآن</button>
-        <div class="pwa-box"><b>📱 أندرويد (Chrome):</b> اضغط (⋮) بالأعلى واختر "تثبيت التطبيق" أو "إضافة للشاشة الرئيسية".</div>
-        <div class="pwa-box"><b>🍎 آيفون (Safari):</b> اضغط زر المشاركة (⬆) بالأسفل ثم "إضافة إلى الشاشة الرئيسية".</div>
-        <div class="pwa-box"><b>💻 كمبيوتر (Chrome/Edge):</b> اضغط أيقونة التثبيت بجانب شريط العنوان بالأعلى.</div>
-        <div class="grid-2">
-          <button type="button" class="btn-cancel" style="font-size:12px;" data-action="dl-manifest">⬇ manifest.json</button>
-          <button type="button" class="btn-cancel" style="font-size:12px;" data-action="dl-sw">⬇ sw.js</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div id="toast" class="hidden"></div>
 
   <script>
@@ -1566,7 +1546,7 @@
           btns[i].textContent = dark ? '☀️' : '🌙';
         }
         var m = $('meta-theme-color');
-        if (m) m.setAttribute('content', dark ? '#000000' : '#6E38A8');
+        if (m) m.setAttribute('content', dark ? '#000000' : '#B8860B');
       }
 
       function toggleTheme() {
@@ -2573,45 +2553,10 @@
       /* ==================== دعم PWA ==================== */
       function setupPWA() {
         try {
-          var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#6E38A8"/><rect x="58" y="34" width="76" height="124" rx="12" fill="none" stroke="#fff" stroke-width="10"/><circle cx="96" cy="140" r="6" fill="#fff"/></svg>';
-          var iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-          var link = document.createElement('link');
-          link.rel = 'icon';
-          link.href = iconUrl;
-          document.head.appendChild(link);
-
-          var manifest = {
-            name: 'سنترال محمد الجنبيهي - إدارة العملاء',
-            short_name: 'إدارة العملاء',
-            lang: 'ar',
-            dir: 'rtl',
-            start_url: './',
-            display: 'standalone',
-            background_color: '#FAF8FC',
-            theme_color: '#6E38A8',
-            icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
-          };
-          var blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-          var mLink = document.createElement('link');
-          mLink.rel = 'manifest';
-          mLink.href = URL.createObjectURL(blob);
-          document.head.appendChild(mLink);
-        } catch (e) {}
-
-        try {
           if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-            navigator.serviceWorker.register('./sw.js').catch(function () {});
+            navigator.serviceWorker.register('./sw.js').catch(function (err) { console.warn('PWA service worker:', err); });
           }
         } catch (e) {}
-
-        window.addEventListener('beforeinstallprompt', function (e) {
-          e.preventDefault();
-          state.deferredPrompt = e;
-          var dot = $('pwa-ready-dot');
-          var btn = $('btn-pwa-native');
-          if (dot) dot.classList.remove('hidden');
-          if (btn) btn.classList.remove('hidden');
-        });
       }
 
       function downloadFile(name, content, type) {
@@ -2656,47 +2601,6 @@
               var cb = $('btn-clear-search');
               if (cb) cb.classList.add('hidden');
               renderList();
-              return;
-            }
-            if (act === 'open-pwa') {
-              if (state.deferredPrompt) { state.deferredPrompt.prompt(); }
-              else {
-                var pm = $('modal-pwa');
-                if (pm) pm.classList.remove('hidden');
-              }
-              return;
-            }
-            if (act === 'pwa-install-now') {
-              if (state.deferredPrompt) state.deferredPrompt.prompt();
-              closeModals();
-              return;
-            }
-            if (act === 'dl-manifest') {
-              downloadFile('manifest.json', JSON.stringify({
-                name: 'سنترال محمد الجنبيهي - إدارة العملاء',
-                short_name: 'إدارة العملاء',
-                lang: 'ar',
-                dir: 'rtl',
-                start_url: './',
-                display: 'standalone',
-                background_color: '#FAF8FC',
-                theme_color: '#6E38A8'
-              }, null, 2), 'application/manifest+json');
-              return;
-            }
-            if (act === 'dl-sw') {
-              var swCode = [
-                "var CACHE_NAME = 'elganbehy-pwa-v1';",
-                "self.addEventListener('install', function(e) {",
-                "  e.waitUntil(caches.open(CACHE_NAME).then(function(c) { return c.addAll(['./', './index.html']); }).catch(function() {}));",
-                "  self.skipWaiting();",
-                "});",
-                "self.addEventListener('fetch', function(e) {",
-                "  if (e.request.method !== 'GET' || e.request.url.indexOf('firebaseio.com') !== -1) return;",
-                "  e.respondWith(fetch(e.request).catch(function() { return caches.match(e.request); }));",
-                "});"
-              ].join('\n');
-              downloadFile('sw.js', swCode, 'application/javascript');
               return;
             }
             if (act === 'open-status-filter') { openStatusFilterModal(); return; }
