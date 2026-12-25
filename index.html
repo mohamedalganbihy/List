@@ -9,8 +9,8 @@
   <meta id="meta-theme-color" name="theme-color" content="#B8860B" />
   <meta name="application-name" content="الجنبيهي للصيانة" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -2554,7 +2554,9 @@
       function setupPWA() {
         try {
           if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-            navigator.serviceWorker.register('./sw.js').catch(function (err) { console.warn('PWA service worker:', err); });
+            navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
+              reg.update().catch(function () {});
+            }).catch(function (err) { console.warn('PWA service worker:', err); });
           }
         } catch (e) {}
       }

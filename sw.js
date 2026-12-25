@@ -1,30 +1,16 @@
-'use strict';
-const CACHE_NAME = 'elganbehy-shell-v2';
-const APP_SHELL = [
-  './', './index.html', './manifest.json',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
-];
+const CACHE_NAME = 'alganbihy-customers-v2';
+const APP_FILES = ['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
-  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))));
-  self.clients.claim();
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', event => {
-  const request = event.request;
-  const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith('/manifest.json') || url.pathname.endsWith('/sw.js')) {
-    event.respondWith(fetch(request).catch(() => caches.match(request)));
-    return;
-  }
-  event.respondWith(fetch(request).then(response => {
-    if (response && response.ok) {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
-    }
-    return response;
-  }).catch(() => caches.match(request).then(cached => cached || caches.match('./index.html'))));
+  const req = event.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  event.respondWith(fetch(req).then(res => {
+    if (res && res.status === 200) caches.open(CACHE_NAME).then(cache => cache.put(req, res.clone()));
+    return res;
+  }).catch(() => caches.match(req).then(hit => hit || caches.match('./index.html'))));
 });
